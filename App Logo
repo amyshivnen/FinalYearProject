@@ -1,0 +1,12 @@
+applogo_background.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="applogo_background">#FFFFFF</color>
+</resources>
+
+
+AndroidManifest.xml
+<application
+        android:icon="@mipmap/applogo"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/applogo_round"
