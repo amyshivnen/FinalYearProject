@@ -1,0 +1,84 @@
+HomeActivity.Java 
+//Home page after you log into the app 
+public class HomeActivity extends AppCompatActivity {
+
+    Button aiTherapistBtn, journalBtn, weeklyLogBtn, breathingBtn, quizBtn;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_home);
+
+//Some features
+        aiTherapistBtn = findViewById(R.id.aiTherapistBtn);
+        journalBtn = findViewById(R.id.journalBtn);
+        weeklyLogBtn = findViewById(R.id.weeklyLogBtn);
+        breathingBtn = findViewById(R.id.breathingBtn);
+        quizBtn = findViewById(R.id.quizBtn);
+}
+}
+
+activity_home.xml 
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:gravity="center_horizontal"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/white">
+
+    <!-- White container for logo -->
+    <ImageView
+        android:layout_width="250dp"
+        android:layout_height="250dp"
+        android:src="@drawable/heart_brain_logo"
+        android:layout_gravity="center"
+        android:contentDescription="App Logo"
+        android:layout_marginBottom="50dp"/>
+
+    <Button
+        android:id="@+id/aiTherapistBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="AI Therapist"
+        android:layout_margin="8dp"
+        android:backgroundTint="@color/coral_heart"
+        android:textColor="?attr/colorOnPrimary" />
+
+    <Button
+        android:id="@+id/journalBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Journal"
+        android:layout_margin="8dp"
+        android:backgroundTint="@color/coral_heart"
+        android:textColor="?attr/colorOnPrimary" />
+
+    <Button
+        android:id="@+id/weeklyLogBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Weekly Log"
+        android:layout_margin="8dp"
+        android:backgroundTint="@color/coral_heart"
+        android:textColor="?attr/colorOnPrimary" />
+
+    <Button
+        android:id="@+id/breathingBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Breathing Session"
+        android:layout_margin="8dp"
+        android:backgroundTint="@color/coral_heart"
+        android:textColor="?attr/colorOnPrimary" />
+
+    <Button
+        android:id="@+id/quizBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Quiz"
+        android:layout_margin="8dp"
+        android:backgroundTint="@color/coral_heart"
+        android:textColor="?attr/colorOnPrimary" />
+
+</LinearLayout>
