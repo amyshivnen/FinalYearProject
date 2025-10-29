@@ -1,0 +1,61 @@
+
+
+    private void loginUser() {
+        String userEmail = email.getText().toString().trim();
+        String userPassword = password.getText().toString().trim();
+
+        // Validate email
+        if (!isValidEmail(userEmail)) {
+            showAlert("Invalid Email", "Email must contain '@gmail.com' and have no spaces.");
+            return;
+        }
+
+        // Validate password
+        if (!isValidPassword(userPassword)) {
+            showAlert("Invalid Password",
+                    "Password must:\n" +
+                            "• Be at least 6 characters long\n" +
+                            "• Contain at least one digit\n" +
+                            "• Have no spaces");
+            return;
+        }
+
+        // Firebase login
+        auth.signInWithEmailAndPassword(userEmail, userPassword)
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful()) {
+                        Toast.makeText(LoginActivity.this, "Login successful", Toast.LENGTH_SHORT).show();
+
+                        Intent intent = new Intent(LoginActivity.this, HomeActivity.class);
+                        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                        finish();
+                    } else {
+                        showAlert("Login Failed", task.getException().getMessage());
+                    }
+                });
+    }
+
+    // Email validation
+    private boolean isValidEmail(String email) {
+        return email.contains("@gmail.com") && !email.contains(" ") && email.length() > 3;
+    }
+
+    // Password validation: at least 6 chars, at least one digit, no spaces
+    private boolean isValidPassword(String password) {
+        if (password.length() < 6 || password.contains(" ")) return false;
+        for (char c : password.toCharArray()) {
+            if (Character.isDigit(c)) return true;
+        }
+        return false;
+    }
+
+    // Show invalid input or errors
+    private void showAlert(String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+}
