@@ -1,0 +1,54 @@
+package com.example.spacewithin;
+
+import android.os.Bundle;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public class HistoryActivity extends AppCompatActivity {
+
+    private static final String TAG = "HistoryActivity";
+
+    private RecyclerView recyclerView;
+    private HistoryAdapter adapter;
+    private List<Map<String, Object>> historyList = new ArrayList<>();
+
+    private FirebaseFirestore firestore;
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_history);
+
+        recyclerView = findViewById(R.id.historyRecycler);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        adapter = new HistoryAdapter(historyList);
+        recyclerView.setAdapter(adapter);
+
+        firestore = FirebaseFirestore.getInstance();
+
+        loadHistory();
+    }
+
+    private void loadHistory() {
+        firestore.collection("voice_notes")
+                .orderBy("timestamp")
+                .get()
+                .addOnSuccessListener(queryDocumentSnapshots -> {
+                    historyList.clear();
+                    for (var doc : queryDocumentSnapshots) {
+                        historyList.add(doc.getData());
+                    }
+                    adapter.notifyDataSetChanged();
+                })
+                .addOnFailureListener(e -> Log.e(TAG, "Failed to load history: " + e.getMessage()));
+    }
