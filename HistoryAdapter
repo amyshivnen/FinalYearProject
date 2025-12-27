@@ -1,0 +1,64 @@
+package com.example.spacewithin;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+public class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.HistoryViewHolder> {
+
+    private final List<Map<String, Object>> items;
+
+    public HistoryAdapter(List<Map<String, Object>> items) {
+        this.items = items;
+    }
+
+    @NonNull
+    @Override
+    public HistoryViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_history, parent, false);
+        return new HistoryViewHolder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull HistoryViewHolder holder, int position) {
+        Map<String, Object> item = items.get(position);
+
+        String transcript = (String) item.get("transcript");
+        holder.transcriptText.setText(transcript != null ? transcript : "");
+
+        Object tsObj = item.get("timestamp");
+        if (tsObj instanceof Long) {
+            long ts = (Long) tsObj;
+            String formatted = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                    .format(new Date(ts));
+            holder.timestampText.setText(formatted);
+        }
+    }
+
+    @Override
+    public int getItemCount() {
+        return items.size();
+    }
+
+    static class HistoryViewHolder extends RecyclerView.ViewHolder {
+
+        TextView transcriptText, timestampText;
+
+        public HistoryViewHolder(@NonNull View itemView) {
+            super(itemView);
+            transcriptText = itemView.findViewById(R.id.transcriptText);
+            timestampText = itemView.findViewById(R.id.timestampText);
+        }
+    }
+}
