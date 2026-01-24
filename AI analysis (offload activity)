@@ -1,0 +1,105 @@
+//Offload Activity
+/ ---------------- AI EMOTION ANALYSIS ---------------- //
+    private void analyzeEmotions(String transcript) {
+
+        new Thread(() -> {
+            try {
+                URL url = new URL("https://api.openai.com/v1/chat/completions");
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setRequestProperty("Authorization", "Bearer " + OPENAI_API_KEY);
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setDoOutput(true);
+
+                // -------- SYSTEM PROMPT --------
+                JSONObject system = new JSONObject()
+                        .put("role", "system")
+                        .put("content",
+                                "You are an emotional wellbeing assistant inside a mobile app called SpaceWithin.\n" +
+                                        "Your job is to analyze voice journals and guide users toward tools inside the app.\n\n" +
+                                        "You MUST respond in this exact format:\n\n" +
+                                        "THEMES:\n" +
+                                        "- theme 1\n" +
+                                        "- theme 2\n\n" + //add more themes 
+                                        "RECOMMENDED TOOLS:\n" +
+                                        "- Affirmations: why it may help\n" +
+                                        "- Breathing: why it may help\n\n" +
+                                        "Do not provide therapy. Do not write affirmations or exercises. Only recommendations."
+                        );
+
+                // -------- USER MESSAGE --------
+                JSONObject user = new JSONObject()
+                        .put("role", "user")
+                        .put("content", transcript);
+
+                JSONArray messages = new JSONArray()
+                        .put(system)
+                        .put(user);
+
+                JSONObject body = new JSONObject();
+                body.put("model", "gpt-4.1-mini");
+                body.put("messages", messages);
+                body.put("temperature", 0.5);
+
+                OutputStream os = conn.getOutputStream();
+                os.write(body.toString().getBytes());
+                os.close();
+
+                BufferedReader br = new BufferedReader(
+                        new InputStreamReader(conn.getInputStream())
+                );
+
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) response.append(line);
+                br.close();
+
+                JSONObject json = new JSONObject(response.toString());
+                String aiReply = json.getJSONArray("choices")
+                        .getJSONObject(0)
+                        .getJSONObject("message")
+                        .getString("content");
+
+                runOnUiThread(() -> showStructuredAiResult(aiReply));
+
+            } catch (Exception e) {
+                e.printStackTrace();
+                runOnUiThread(() ->
+                        Toast.makeText(this, "Emotion analysis failed", Toast.LENGTH_SHORT).show()
+                );
+            }
+        }).start();
+    }
+
+    private void showStructuredAiResult(String aiText) {
+
+        String themes = "";
+        String tools = "";
+
+        try {
+            if (aiText.contains("THEMES:") && aiText.contains("RECOMMENDED TOOLS:")) {
+                themes = aiText.split("THEMES:")[1].split("RECOMMENDED TOOLS:")[0].trim();
+                tools = aiText.split("RECOMMENDED TOOLS:")[1].trim();
+            } else {
+                resultText.setText(aiText);
+                return;
+            }
+        } catch (Exception e) {
+            resultText.setText(aiText);
+            return;
+        }
+
+        resultText.setText(
+                "🧠 Emotional themes\n\n" + themes +
+                        "\n\n🌿 What might help\n\n" + tools +
+                        "\n\nChoose a tool below to continue."
+        );
+
+        // ----------------- BUTTON IF AI RECOMMEND (add more later)-----------------
+        if (tools.toLowerCase().contains("affirmation")) {
+            affirmationsBtn.setVisibility(View.VISIBLE); // Show the Affirmations button
+        } else {
+            affirmationsBtn.setVisibility(View.GONE); // Hide if not mentioned by ai
+        }
+    }
+}
