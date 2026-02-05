@@ -1,0 +1,131 @@
+package com.example.spacewithin;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.widget.Button;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public class OffloadIntroActivity extends AppCompatActivity {
+
+    private ChipGroup themeChipGroup;
+    private FirebaseFirestore firestore;
+    private FirebaseAuth auth;
+
+    private static final String PREFS = "offload_prefs";
+    private static final String PREF_DEVICE_ID = "device_id";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_intro_offload);
+
+        themeChipGroup = findViewById(R.id.themeChipGroup);
+        Button startOffloadBtn = findViewById(R.id.startOffloadBtn);
+
+        firestore = FirebaseFirestore.getInstance();
+        auth = FirebaseAuth.getInstance();
+
+        loadThemes();
+
+        startOffloadBtn.setOnClickListener(v ->
+                startActivity(new Intent(this, OffloadActivity.class))
+        );
+    }
+
+    // LOAD USERS EMOTIONAL THEMES //
+    private void loadThemes() {
+        String uid = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", uid)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    Map<String, Integer> themeCounts = new HashMap<>();
+
+                    for (QueryDocumentSnapshot doc : snapshot) {
+                        List<String> themes = (List<String>) doc.get("themes");
+                        if (themes != null) {
+                            for (String theme : themes) {
+                                Integer current = themeCounts.get(theme);
+                                if (current == null) current = 0;
+                                themeCounts.put(theme, current + 1);
+                            }
+                        }
+                    }
+
+                    showThemeBubbles(themeCounts);
+                })
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "Failed to load themes", Toast.LENGTH_SHORT).show()
+                );
+    }
+
+    // SHOW THEMES //
+    private void showThemeBubbles(Map<String, Integer> themeCounts) {
+        themeChipGroup.removeAllViews();
+
+        if (themeCounts.isEmpty()) {
+            Toast.makeText(this, "No themes yet — record a note first 💗", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        for (Map.Entry<String, Integer> entry : themeCounts.entrySet()) {
+            String theme = entry.getKey();
+            int count = entry.getValue();
+
+            Chip chip = new Chip(this);
+            chip.setText(theme);
+
+
+            float sizeSp;
+            if (count >= 5) sizeSp = 18f;
+            else if (count >= 3) sizeSp = 16f;
+            else sizeSp = 14f;
+
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+            chip.setCheckable(false);
+            chip.setClickable(true);
+
+
+            chip.setChipBackgroundColorResource(R.color.pink_medium);
+            chip.setTextColor(getResources().getColor(android.R.color.white));
+            chip.setPadding(18, 10, 18, 10);
+
+            chip.setOnClickListener(v ->
+                    Toast.makeText(this, "Theme: " + theme, Toast.LENGTH_SHORT).show()
+            );
+
+            themeChipGroup.addView(chip);
+        }
+    }
+
+    private String getUserOrDeviceId() {
+        if (auth.getCurrentUser() != null) return auth.getCurrentUser().getUid();
+
+        SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String id = prefs.getString(PREF_DEVICE_ID, null);
+
+        if (id == null) {
+            id = UUID.randomUUID().toString();
+            prefs.edit().putString(PREF_DEVICE_ID, id).apply();
+        }
+        return id;
+    }
+}
