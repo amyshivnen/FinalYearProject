@@ -1,0 +1,83 @@
+package com.example.spacewithin;
+
+import android.os.Bundle;
+import android.os.CountDownTimer;
+import android.widget.Button;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+public class BreathingActivity extends AppCompatActivity {
+
+    private TextView breathingText;
+    private Button startBreathingBtn;
+
+    private CountDownTimer timer;
+    private boolean running = false;
+
+    private final String[] phases = {"Inhale", "Hold", "Exhale"};
+    private final int[] seconds = {4, 2, 6};
+    private int phaseIndex = 0;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_breathing);
+
+        breathingText = findViewById(R.id.breathingText);
+        startBreathingBtn = findViewById(R.id.startBreathingBtn);
+
+        startBreathingBtn.setOnClickListener(v -> {
+            if (running) {
+                stop();
+            } else {
+                start();
+            }
+        });
+    }
+
+    private void start() {
+        running = true;
+        startBreathingBtn.setText("Stop");
+        phaseIndex = 0;
+        runPhase();
+    }
+
+    private void runPhase() {
+        if (!running) return;
+
+        String phase = phases[phaseIndex];
+        int s = seconds[phaseIndex];
+
+        breathingText.setText(phase + " • " + s + "s");
+
+        timer = new CountDownTimer(s * 1000L, 1000L) {
+            int remaining = s;
+
+            @Override
+            public void onTick(long millisUntilFinished) {
+                remaining--;
+                breathingText.setText(phase + " • " + Math.max(remaining, 0) + "s");
+            }
+
+            @Override
+            public void onFinish() {
+                phaseIndex = (phaseIndex + 1) % phases.length;
+                runPhase();
+            }
+        }.start();
+    }
+
+    private void stop() {
+        running = false;
+        if (timer != null) timer.cancel();
+        startBreathingBtn.setText("Start");
+        breathingText.setText("Press start and follow the breathing prompts.");
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (timer != null) timer.cancel();
+    }
+}
