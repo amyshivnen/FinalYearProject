@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="#F2F7F5">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Your Progress"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:textColor="#2E3A3F"
+            android:layout_marginBottom="20dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/card_background"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:id="@+id/topToolText"
+                android:backgroundTint="@color/pink_medium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Most helpful this week: ..."
+                android:textSize="16sp"
+                android:textColor="#2E3A3F"
+                android:layout_marginBottom="6dp" />
+
+            <TextView
+                android:id="@+id/weeklyChangeText"
+                android:backgroundTint="@color/pink_medium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Weekly change: ..."
+                android:textSize="16sp"
+                android:textColor="#2E3A3F" />
+
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@color/pink_medium"
+            android:text="Tool Effectiveness (All Time)"
+            android:textStyle="bold"
+            android:textSize="16sp"
+            android:textColor="#2E3A3F"
+            android:layout_marginBottom="12dp" />
+
+        <LinearLayout
+            android:id="@+id/scoresContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@color/pink_medium"
+            android:orientation="vertical" />
+
+    </LinearLayout>
+</ScrollView>
