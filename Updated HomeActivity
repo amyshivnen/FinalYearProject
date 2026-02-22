@@ -1,0 +1,141 @@
+public class HomeActivity extends AppCompatActivity {
+
+    private static final String PREFS = "offload_prefs";
+    private static final String PREF_DEVICE_ID = "device_id";
+
+    private TextView welcomeText;
+    private Button journalBtn, scoresBtn, logoutBtn;
+
+    private LinearLayout themeProgressContainer;
+    private FirebaseFirestore firestore;
+    private FirebaseAuth auth;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_home);
+
+        welcomeText = findViewById(R.id.welcomeText);
+        journalBtn = findViewById(R.id.journalBtn);
+        scoresBtn = findViewById(R.id.scoresBtn);
+        logoutBtn = findViewById(R.id.logoutBtn);
+        themeProgressContainer = findViewById(R.id.themeProgressContainer);
+
+        firestore = FirebaseFirestore.getInstance();
+        auth = FirebaseAuth.getInstance();
+
+        FirebaseUser user = auth.getCurrentUser();
+        if (user != null) {
+            welcomeText.setText("Welcome, " + user.getEmail());
+        } else {
+            welcomeText.setText("Welcome");
+        }
+
+        loadThemeStats();
+
+        journalBtn.setOnClickListener(v ->
+                startActivity(new Intent(this, OffloadActivity.class))
+        );
+
+        scoresBtn.setOnClickListener(v ->
+                startActivity(new Intent(this, ScoresActivity.class))
+        );
+
+        logoutBtn.setOnClickListener(v -> {
+            FirebaseAuth.getInstance().signOut();
+            startActivity(new Intent(HomeActivity.this, LoginActivity.class));
+            finish();
+        });
+    }
+
+    // DASHBOARD //
+    private void loadThemeStats() {
+
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    Map<String, Integer> counts = new HashMap<>();
+                    int totalThemes = 0;
+
+                    for (QueryDocumentSnapshot doc : snapshot) {
+
+                        Object raw = doc.get("themes");
+                        if (!(raw instanceof List)) continue;
+
+                        List<?> themeList = (List<?>) raw;
+
+                        for (Object obj : themeList) {
+                            if (obj == null) continue;
+
+                            String theme = obj.toString(); // e.g. STRESS, ANXIETY
+                            Integer current = counts.get(theme);
+                            if (current == null) current = 0;
+
+                            counts.put(theme, current + 1);
+                            totalThemes++;
+                        }
+                    }
+
+                    themeProgressContainer.removeAllViews();
+
+                    // No data yet
+                    if (totalThemes == 0 || counts.isEmpty()) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No emotional themes yet.\nTry Offload to get your first insights");
+                        empty.setTextSize(16f);
+                        empty.setPadding(8, 24, 8, 24);
+                        themeProgressContainer.addView(empty);
+                        return;
+                    }
+
+                    LayoutInflater inflater = getLayoutInflater();
+
+                    for (String theme : counts.keySet()) {
+
+                        int count = counts.get(theme);
+                        int percent = (int) Math.round((count * 100.0) / totalThemes);
+
+                        View row = inflater.inflate(R.layout.item_theme_progress, themeProgressContainer, false);
+
+                        TextView name = row.findViewById(R.id.themeName);
+                        ProgressBar bar = row.findViewById(R.id.themeBar);
+                        TextView pct = row.findViewById(R.id.themePercent);
+
+                        String pretty = theme.replace("_", " ").toLowerCase();
+
+                        name.setText(pretty);
+                        bar.setProgress(percent);
+                        pct.setText(percent + "%");
+
+                        themeProgressContainer.addView(row);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    themeProgressContainer.removeAllViews();
+
+                    TextView err = new TextView(this);
+                    err.setText("Couldn’t load dashboard data.");
+                    err.setTextSize(16f);
+                    err.setPadding(8, 24, 8, 24);
+                    themeProgressContainer.addView(err);
+                });
+    }
+
+    // USER / DEVICE ID //
+    private String getUserOrDeviceId() {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user != null) return user.getUid();
+
+        SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String id = prefs.getString(PREF_DEVICE_ID, null);
+
+        if (id == null) {
+            id = UUID.randomUUID().toString();
+            prefs.edit().putString(PREF_DEVICE_ID, id).apply();
+        }
+        return id;
+    }
