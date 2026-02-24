@@ -1,0 +1,51 @@
+private void startHeartPulse() {
+        if (positiveHeart == null) return;
+
+        positiveHeart.setVisibility(View.VISIBLE);
+        
+        if (pulseX != null && pulseX.isRunning()) return;
+
+        pulseX = ObjectAnimator.ofFloat(positiveHeart, "scaleX", 1f, 1.15f, 1f);
+        pulseX.setDuration(900);
+        pulseX.setRepeatCount(ValueAnimator.INFINITE);
+        pulseX.setRepeatMode(ValueAnimator.RESTART);
+
+        pulseY = ObjectAnimator.ofFloat(positiveHeart, "scaleY", 1f, 1.15f, 1f);
+        pulseY.setDuration(900);
+        pulseY.setRepeatCount(ValueAnimator.INFINITE);
+        pulseY.setRepeatMode(ValueAnimator.RESTART);
+
+        pulseX.start();
+        pulseY.start();
+    }
+
+    private void stopHeartPulse() {
+        if (positiveHeart == null) return;
+
+        if (pulseX != null) {
+            pulseX.cancel();
+            pulseX = null;
+        }
+        if (pulseY != null) {
+            pulseY.cancel();
+            pulseY = null;
+        }
+
+        positiveHeart.animate().cancel();
+        positiveHeart.setScaleX(1f);
+        positiveHeart.setScaleY(1f);
+        positiveHeart.setVisibility(View.GONE);
+    }
+}
+
+ADDED TO OFFLOAD XML
+<ImageView
+                android:id="@+id/positiveHeart"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/heart_brain_logo"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="14dp"
+                android:visibility="gone"
+                android:contentDescription="Positive heart"/>
+        </LinearLayout>
