@@ -1,0 +1,27 @@
+//Added heart pulsing for user interface in Main,Register and Login
+
+ImageView heartLogo = findViewById(R.id.heartLogo);
+        Animation pulse = AnimationUtils.loadAnimation(this, R.anim.pulse);
+        heartLogo.startAnimation(pulse);
+
+XML - MAIN,REGISTER,LOGIN
+<ImageView
+            android:id="@+id/heartLogo"
+            android:layout_width="90dp"
+            android:layout_height="90dp"
+            android:src="@drawable/heart_brain_logo"
+            android:contentDescription="Heart Logo"
+            android:layout_marginBottom="20dp" />
+
+RES/ANIM/PULSE.XML
+<?xml version="1.0" encoding="utf-8"?>
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="800"
+    android:fromXScale="1.0"
+    android:toXScale="1.08"
+    android:fromYScale="1.0"
+    android:toYScale="1.08"
+    android:pivotX="50%"
+    android:pivotY="50%"
+    android:repeatMode="reverse"
+    android:repeatCount="infinite" />
