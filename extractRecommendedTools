@@ -1,0 +1,41 @@
+private java.util.List<String> extractRecommendedTools(String aiText) {
+        java.util.List<String> tools = new java.util.ArrayList<>();
+
+        try {
+            if (!aiText.contains("RECOMMENDED TOOLS:")) return tools;
+
+            String toolsBlock = aiText.split("RECOMMENDED TOOLS:")[1].trim();
+            String[] lines = toolsBlock.split("\n");
+
+            for (String line : lines) {
+                String cleaned = line.trim();
+                if (cleaned.startsWith("-")) cleaned = cleaned.substring(1).trim();
+                if (cleaned.isEmpty()) continue;
+
+
+                String toolName = cleaned.split(":")[0].trim();
+
+                String normalised = normaliseToolName(toolName);
+                if (normalised != null && !tools.contains(normalised)) {
+                    tools.add(normalised);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "extractRecommendedTools failed", e);
+        }
+
+        return tools;
+    }
+
+    private String normaliseToolName(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim().toLowerCase();
+
+        if (s.contains("affirm")) return "Affirmations";
+        if (s.contains("breath")) return "Breathing";
+        if (s.contains("exerc")) return "Exercise";
+        if (s.contains("sleep")) return "Sleep";
+        if (s.contains("grat")) return "Gratitude";
+
+        return null;
+    }
