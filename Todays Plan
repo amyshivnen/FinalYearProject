@@ -1,0 +1,241 @@
+//TODAY PLAN (High theme -> assigned tool)//
+
+    private void generateOrLoadTodayPlan() {
+        String userId = getUserOrDeviceId();
+        String dateKey = todayKey();
+        String planDocId = userId + "_" + dateKey;
+
+        firestore.collection("daily_plans").document(planDocId)
+                .get()
+                .addOnSuccessListener(doc -> {
+                    if (doc.exists()) {
+                        applyPlanToUi(doc);
+                    } else {
+                        createTodayPlanFromThemes(userId, planDocId, dateKey);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Plan check failed", e);
+                    if (todayFocusText != null) todayFocusText.setText("Focus: —");
+                    if (todayToolText != null) todayToolText.setText("Tool: —");
+                });
+    }
+
+    private void createTodayPlanFromThemes(String userId, String planDocId, String dateKey) {
+
+        Date todayStart = startOfToday();
+        Date sevenDaysAgo = daysAgo(7);
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .whereGreaterThanOrEqualTo("created_at", new Timestamp(todayStart))
+                .get()
+                .addOnSuccessListener(todaySnap -> {
+
+                    final Map<String, Integer> todayCounts = new HashMap<>();
+                    int todayTotal = 0;
+
+                    for (QueryDocumentSnapshot doc : todaySnap) {
+                        Object raw = doc.get("themes");
+                        if (!(raw instanceof List)) continue;
+
+                        List<?> themeList = (List<?>) raw;
+                        for (Object obj : themeList) {
+                            if (obj == null) continue;
+
+                            String theme = obj.toString();
+                            Integer cur = todayCounts.get(theme);
+                            if (cur == null) cur = 0;
+                            todayCounts.put(theme, cur + 1);
+                            todayTotal++;
+                        }
+                    }
+
+                    final int finalTodayTotal = todayTotal;
+
+                    firestore.collection("voice_notes")
+                            .whereEqualTo("user_id", userId)
+                            .whereGreaterThanOrEqualTo("created_at", new Timestamp(sevenDaysAgo))
+                            .get()
+                            .addOnSuccessListener(baseSnap -> {
+
+                                final Map<String, Integer> baseCounts = new HashMap<>();
+                                int baseTotal = 0;
+
+                                for (QueryDocumentSnapshot doc : baseSnap) {
+                                    Object raw = doc.get("themes");
+                                    if (!(raw instanceof List)) continue;
+
+                                    List<?> themeList = (List<?>) raw;
+                                    for (Object obj : themeList) {
+                                        if (obj == null) continue;
+
+                                        String theme = obj.toString();
+                                        Integer cur = baseCounts.get(theme);
+                                        if (cur == null) cur = 0;
+                                        baseCounts.put(theme, cur + 1);
+                                        baseTotal++;
+                                    }
+                                }
+
+                                ArrayList<String> highThemes = new ArrayList<>();
+
+                                if (baseTotal == 0 && finalTodayTotal > 0) {
+                                    String top = mostFrequentKey(todayCounts);
+                                    if (top != null) highThemes.add(top);
+
+                                } else if (finalTodayTotal > 0 && baseTotal > 0) {
+
+                                    for (String theme : todayCounts.keySet()) {
+
+                                        Integer tObj = todayCounts.get(theme);
+                                        Integer bObj = baseCounts.get(theme);
+
+                                        int tCount = (tObj == null) ? 0 : tObj;
+                                        int bCount = (bObj == null) ? 0 : bObj;
+
+                                        double todayPct = (double) tCount / (double) finalTodayTotal;
+                                        double basePct = (double) bCount / (double) baseTotal;
+                                        double delta = todayPct - basePct;
+
+                                        boolean isHigh = (delta >= 0.15) || (tCount >= 2);
+                                        if (isHigh) highThemes.add(theme);
+                                    }
+
+                                    if (highThemes.isEmpty()) {
+                                        String top = mostFrequentKey(todayCounts);
+                                        if (top != null) highThemes.add(top);
+                                    }
+                                }
+
+                                ArrayList<String> assignedTools = new ArrayList<>();
+                                for (String ht : highThemes) {
+                                    String tool = toolForTheme(ht);
+                                    if (tool != null && !assignedTools.contains(tool)) {
+                                        assignedTools.add(tool);
+                                    }
+                                    if (assignedTools.size() >= 2) break;
+                                }
+
+                                if (finalTodayTotal == 0 && assignedTools.isEmpty()) {
+                                    assignedTools.add("Breathing");
+                                }
+
+                                Map<String, Object> plan = new HashMap<>();
+                                plan.put("user_id", userId);
+                                plan.put("date_key", dateKey);
+                                plan.put("created_at", FieldValue.serverTimestamp());
+                                plan.put("high_themes", highThemes);
+                                plan.put("assigned_tools", assignedTools);
+                                plan.put("status", "open");
+
+                                firestore.collection("daily_plans").document(planDocId)
+                                        .set(plan)
+                                        .addOnSuccessListener(v -> {
+                                            Log.d(TAG, "Daily plan created");
+                                            firestore.collection("daily_plans").document(planDocId)
+                                                    .get()
+                                                    .addOnSuccessListener(this::applyPlanToUi);
+                                        })
+                                        .addOnFailureListener(e -> Log.e(TAG, "Plan create failed", e));
+                            })
+                            .addOnFailureListener(e -> Log.e(TAG, "Baseline query failed", e));
+
+                })
+                .addOnFailureListener(e -> Log.e(TAG, "Today query failed", e));
+    }
+
+    private void applyPlanToUi(DocumentSnapshot doc) {
+        String focus = "—";
+        String tool = "—";
+        todayAssignedTool = null;
+
+        Object highRaw = doc.get("high_themes");
+        if (highRaw instanceof List) {
+            List<?> list = (List<?>) highRaw;
+            if (!list.isEmpty() && list.get(0) != null) {
+                focus = prettyLabel(list.get(0).toString());
+            }
+        }
+
+        Object toolsRaw = doc.get("assigned_tools");
+        if (toolsRaw instanceof List) {
+            List<?> list = (List<?>) toolsRaw;
+            if (!list.isEmpty() && list.get(0) != null) {
+                tool = list.get(0).toString();
+                todayAssignedTool = tool;
+            }
+        }
+
+        if (todayFocusText != null) todayFocusText.setText("Focus: " + focus);
+        if (todayToolText != null) todayToolText.setText("Tool: " + tool);
+    }
+
+    private void openToolActivity(String tool) {
+        if (tool == null) return;
+
+        String t = tool.trim().toLowerCase(Locale.ROOT);
+        Intent intent = null;
+
+        if (t.contains("breath")) intent = new Intent(this, BreathingActivity.class);
+        else if (t.contains("affirm")) intent = new Intent(this, AffirmationsActivity.class);
+        else if (t.contains("grat")) intent = new Intent(this, GratitudeActivity.class);
+        else if (t.contains("sleep")) intent = new Intent(this, SleepActivity.class);
+        else if (t.contains("exerc")) intent = new Intent(this, ExerciseActivity.class);
+
+        if (intent != null) startActivity(intent);
+        else Toast.makeText(this, "Tool not recognised: " + tool, Toast.LENGTH_SHORT).show();
+    }
+
+    private String toolForTheme(String theme) {
+        if (theme == null) return null;
+        String t = theme.toUpperCase(Locale.ROOT);
+
+        if ("STRESS".equals(t) || "ANXIETY".equals(t) || "OVERWHELM".equals(t)) return "Breathing";
+        if ("LOW_MOOD".equals(t) || "LONELINESS".equals(t)) return "Gratitude";
+        if ("HAPPY".equals(t) || "MOTIVATED".equals(t) || "POSITIVE".equals(t)) return "Affirmations";
+        if ("NEUTRAL".equals(t)) return "Sleep";
+
+        return null;
+    }
+
+    private String mostFrequentKey(Map<String, Integer> counts) {
+        String bestKey = null;
+        int bestVal = -1;
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            int v = (e.getValue() == null) ? 0 : e.getValue();
+            if (v > bestVal) {
+                bestVal = v;
+                bestKey = e.getKey();
+            }
+        }
+        return bestKey;
+    }
+
+    private String prettyLabel(String raw) {
+        if (raw == null) return "";
+        String s = raw.replace("_", " ").trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty()) return s;
+        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
+    }
+
+    private String todayKey() {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+        sdf.setTimeZone(TimeZone.getDefault());
+        return sdf.format(new Date());
+    }
+
+    private Date startOfToday() {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTime();
+    }
+
+    private Date daysAgo(int days) {
+        Calendar cal = Calendar.getInstance();
+        cal.add(Calendar.DAY_OF_YEAR, -days);
+        return cal.getTime();
+    }
