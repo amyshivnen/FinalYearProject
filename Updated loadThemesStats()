@@ -1,0 +1,98 @@
+private void loadThemeStats() {
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .orderBy("timestamp", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(1)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    themeProgressContainer.removeAllViews();
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No emotional themes yet.\nTry Offload to get your first insights");
+                        empty.setTextSize(16f);
+                        empty.setPadding(8, 24, 8, 24);
+                        themeProgressContainer.addView(empty);
+                        return;
+                    }
+
+                    com.google.firebase.firestore.DocumentSnapshot doc =
+                            snapshot.getDocuments().get(0);
+
+                    Object raw = doc.get("themes");
+                    if (!(raw instanceof List)) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No themes found in your latest offload.");
+                        empty.setTextSize(16f);
+                        empty.setPadding(8, 24, 8, 24);
+                        themeProgressContainer.addView(empty);
+                        return;
+                    }
+
+                    List<?> themeList = (List<?>) raw;
+
+                    Map<String, Integer> counts = new HashMap<>();
+                    int totalThemes = 0;
+
+                    for (Object obj : themeList) {
+                        if (obj == null) continue;
+                        String theme = obj.toString();
+
+                        Integer cur = counts.get(theme);
+                        if (cur == null) cur = 0;
+
+                        counts.put(theme, cur + 1);
+                        totalThemes++;
+                    }
+
+                    if (totalThemes == 0 || counts.isEmpty()) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No themes found in your latest offload.");
+                        empty.setTextSize(16f);
+                        empty.setPadding(8, 24, 8, 24);
+                        themeProgressContainer.addView(empty);
+                        return;
+                    }
+
+                    List<Map.Entry<String, Integer>> sorted = new ArrayList<>(counts.entrySet());
+                    java.util.Collections.sort(sorted, (a, b) -> b.getValue().compareTo(a.getValue()));
+
+                    LayoutInflater inflater = getLayoutInflater();
+                    int shown = 0;
+
+                    for (Map.Entry<String, Integer> entry : sorted) {
+                        String theme = entry.getKey();
+                        int count = entry.getValue() == null ? 0 : entry.getValue();
+
+                        int percent = (int) Math.round((count * 100.0) / totalThemes);
+
+                        View row = inflater.inflate(R.layout.item_theme_progress, themeProgressContainer, false);
+
+                        TextView name = row.findViewById(R.id.themeName);
+                        ProgressBar bar = row.findViewById(R.id.themeBar);
+                        TextView pct = row.findViewById(R.id.themePercent);
+
+                        name.setText(prettyLabel(theme));
+                        bar.setProgress(percent);
+                        pct.setText(percent + "%");
+
+                        themeProgressContainer.addView(row);
+
+                        shown++;
+                        if (shown >= 4) break;
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Dashboard load failed", e);
+
+                    themeProgressContainer.removeAllViews();
+                    TextView err = new TextView(this);
+                    err.setText("Couldn’t load dashboard data.");
+                    err.setTextSize(16f);
+                    err.setPadding(8, 24, 8, 24);
+                    themeProgressContainer.addView(err);
+                });
+    }
