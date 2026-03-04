@@ -1,0 +1,37 @@
+package com.example.spacewithin;
+
+import java.util.Locale;
+
+public enum Trigger {
+
+    WORK_SCHOOL,
+    DEADLINES,
+    MONEY,
+    HEALTH,
+    RELATIONSHIPS,
+    FAMILY,
+    FRIENDS,
+    SOCIAL_MEDIA,
+    SLEEP_DEBT,
+    LONELINESS,
+    SELF_IMAGE,
+    CHANGE_UNCERTAINTY,
+    OVERSTIMULATION,
+    CONFLICT,
+    OTHER;
+
+    public static Trigger fromString(String value) {
+        if (value == null) return OTHER;
+
+        String v = value.trim()
+                .toUpperCase(Locale.ROOT)
+                .replace(" ", "_")
+                .replace("-", "_");
+
+        try {
+            return Trigger.valueOf(v);
+        } catch (Exception e) {
+            return OTHER;
+        }
+    }
+}
