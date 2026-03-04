@@ -1,0 +1,99 @@
+//UPDATED showStructuredAiResult (TO ADD TRIGGERS)
+
+private void showStructuredAiResult(String aiText) {
+
+        String themesBlock = "";
+        String triggersBlock = "";
+        String toolsBlock = "";
+
+        try {
+            if (!aiText.contains("THEMES:") || !aiText.contains("RECOMMENDED TOOLS:")) {
+                if (resultText != null) resultText.setText(aiText);
+                return;
+            }
+
+            // THEMES
+            String afterThemes = aiText.split("THEMES:")[1];
+            if (afterThemes.contains("TRIGGERS:")) {
+                themesBlock = afterThemes.split("TRIGGERS:")[0].trim();
+            } else if (afterThemes.contains("RECOMMENDED TOOLS:")) {
+                themesBlock = afterThemes.split("RECOMMENDED TOOLS:")[0].trim();
+            } else {
+                themesBlock = afterThemes.trim();
+            }
+
+            // TRIGGERS
+            if (aiText.contains("TRIGGERS:")) {
+                String afterTriggers = aiText.split("TRIGGERS:")[1];
+                triggersBlock = afterTriggers.contains("RECOMMENDED TOOLS:")
+                        ? afterTriggers.split("RECOMMENDED TOOLS:")[0].trim()
+                        : afterTriggers.trim();
+            }
+
+            // TOOLS
+            toolsBlock = aiText.split("RECOMMENDED TOOLS:")[1].trim();
+
+        } catch (Exception e) {
+            if (resultText != null) resultText.setText(aiText);
+            return;
+        }
+
+        String display = "🧠 Emotional themes\n\n" + themesBlock;
+
+        if (!triggersBlock.isEmpty()) {
+            display += "\n\n🎯 Likely triggers\n\n" + triggersBlock;
+        }
+
+        display += "\n\n🌿 What might help\n\n" + toolsBlock + "\n\nChoose a tool below to continue.";
+
+        if (resultText != null) resultText.setText(display);
+
+        String toolsLower = toolsBlock.toLowerCase(Locale.ROOT);
+
+        if (affirmationsBtn != null)
+            affirmationsBtn.setVisibility(toolsLower.contains("affirm") ? View.VISIBLE : View.GONE);
+        if (breathingBtn != null)
+            breathingBtn.setVisibility(toolsLower.contains("breath") ? View.VISIBLE : View.GONE);
+        if (sleepBtn != null)
+            sleepBtn.setVisibility(toolsLower.contains("sleep") ? View.VISIBLE : View.GONE);
+        if (gratitudeBtn != null)
+            gratitudeBtn.setVisibility(toolsLower.contains("grat") ? View.VISIBLE : View.GONE);
+        if (exerciseBtn != null)
+            exerciseBtn.setVisibility(toolsLower.contains("exerc") ? View.VISIBLE : View.GONE);
+    }
+
+
+// ------- EXTRACT TRIGGERS --------- //
+private java.util.List<String> extractTriggers(String aiText) {
+        java.util.List<String> triggers = new java.util.ArrayList<>();
+
+        try {
+            if (!aiText.contains("TRIGGERS:")) return triggers;
+
+            String after = aiText.split("TRIGGERS:")[1];
+            String triggerBlock = after.contains("RECOMMENDED TOOLS:")
+                    ? after.split("RECOMMENDED TOOLS:")[0].trim()
+                    : after.trim();
+
+            String[] lines = triggerBlock.split("\n");
+            for (String line : lines) {
+                String t = line.replace("-", "").trim();
+                if (t.isEmpty()) continue;
+
+                t = t.toUpperCase(Locale.ROOT)
+                        .replaceAll("[^A-Z_\\s-]", "")
+                        .trim()
+                        .replace(" ", "_")
+                        .replace("-", "_");
+
+                Trigger trig = Trigger.fromString(t);
+                String clean = trig.name();
+
+                if (!triggers.contains(clean)) triggers.add(clean);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "extractTriggers failed", e);
+        }
+
+        return triggers;
+    }
