@@ -1,0 +1,96 @@
+// ---------------- RECENT TRIGGERS ---------------- //
+    private void loadTriggerPatterns() {
+        if (triggerPatternsContainer == null) return;
+
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .orderBy("created_at", Query.Direction.DESCENDING)
+                .limit(4)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    triggerPatternsContainer.removeAllViews();
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No triggers yet. Try Offload.");
+                        empty.setTextSize(14f);
+                        empty.setPadding(8, 8, 8, 8);
+                        triggerPatternsContainer.addView(empty);
+                        return;
+                    }
+
+                    Map<String, Integer> counts = new HashMap<>();
+                    int total = 0;
+
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        Object raw = doc.get("triggers");
+                        if (!(raw instanceof List)) continue;
+
+                        List<?> list = (List<?>) raw;
+                        for (Object obj : list) {
+                            if (obj == null) continue;
+
+                            String trig = obj.toString().trim();
+                            if (trig.isEmpty()) continue;
+
+                            Integer cur = counts.get(trig);
+                            if (cur == null) cur = 0;
+                            counts.put(trig, cur + 1);
+                            total++;
+                        }
+                    }
+
+                    if (total == 0 || counts.isEmpty()) {
+                        TextView empty = new TextView(this);
+                        empty.setText("No triggers found in your recent offloads.");
+                        empty.setTextSize(14f);
+                        empty.setPadding(8, 8, 8, 8);
+                        triggerPatternsContainer.addView(empty);
+                        return;
+                    }
+
+                    List<Map.Entry<String, Integer>> sorted = new ArrayList<>(counts.entrySet());
+                    java.util.Collections.sort(sorted, (a, b) -> {
+                        int av = a.getValue() == null ? 0 : a.getValue();
+                        int bv = b.getValue() == null ? 0 : b.getValue();
+                        return Integer.compare(bv, av);
+                    });
+
+                    LayoutInflater inflater = getLayoutInflater();
+                    int shown = 0;
+
+                    for (Map.Entry<String, Integer> entry : sorted) {
+                        String trigger = entry.getKey();
+                        int count = entry.getValue() == null ? 0 : entry.getValue();
+                        int percent = (int) Math.round((count * 100.0) / total);
+
+                        View row = inflater.inflate(R.layout.item_theme_progress, triggerPatternsContainer, false);
+
+                        TextView name = row.findViewById(R.id.themeName);
+                        ProgressBar bar = row.findViewById(R.id.themeBar);
+                        TextView pct = row.findViewById(R.id.themePercent);
+
+                        name.setText(prettyLabel(trigger));
+                        bar.setProgress(percent);
+                        pct.setText(percent + "%");
+
+                        triggerPatternsContainer.addView(row);
+
+                        shown++;
+                        if (shown >= 4) break;
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Trigger load failed", e);
+                    triggerPatternsContainer.removeAllViews();
+
+                    TextView err = new TextView(this);
+                    err.setText("Couldn’t load recent triggers.");
+                    err.setTextSize(14f);
+                    err.setPadding(8, 8, 8, 8);
+                    triggerPatternsContainer.addView(err);
+                });
+    }
