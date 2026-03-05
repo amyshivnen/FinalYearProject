@@ -1,0 +1,101 @@
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:background="#FFFFFF"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="20dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/heart_brain_logo"
+            android:layout_marginEnd="12dp"
+            android:contentDescription="Logo"/>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Reflection Calendar"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="#2E3A3F"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <CalendarView
+                android:id="@+id/calendarView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/card_bg"
+                android:padding="18dp"
+                android:layout_marginTop="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Emotional themes"
+                    android:textStyle="bold"
+                    android:textSize="16sp"
+                    android:textColor="#2E3A3F"
+                    android:layout_marginBottom="8dp"/>
+
+                <TextView
+                    android:id="@+id/dayThemes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="No reflections yet."
+                    android:textSize="14sp"
+                    android:textColor="#6B747A"/>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/card_bg"
+                android:padding="18dp"
+                android:layout_marginTop="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Triggers"
+                    android:textStyle="bold"
+                    android:textSize="16sp"
+                    android:textColor="#2E3A3F"
+                    android:layout_marginBottom="8dp"/>
+
+                <TextView
+                    android:id="@+id/dayTriggers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="No triggers recorded."
+                    android:textSize="14sp"
+                    android:textColor="#6B747A"/>
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+
+</LinearLayout>
