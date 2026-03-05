@@ -1,0 +1,77 @@
+private void generateInsight() {
+
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .orderBy("created_at", Query.Direction.DESCENDING)
+                .limit(10)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    Map<String, Integer> themeCounts = new HashMap<>();
+                    Map<String, Integer> triggerCounts = new HashMap<>();
+
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+
+                        Object rawThemes = doc.get("themes");
+                        if (rawThemes instanceof List) {
+                            for (Object t : (List<?>) rawThemes) {
+                                if (t == null) continue;
+
+                                String theme = t.toString();
+
+                                Integer count = themeCounts.get(theme);
+                                if (count == null) count = 0;
+
+                                themeCounts.put(theme, count + 1);
+                            }
+                        }
+
+                        Object rawTriggers = doc.get("triggers");
+                        if (rawTriggers instanceof List) {
+                            for (Object tr : (List<?>) rawTriggers) {
+                                if (tr == null) continue;
+
+                                String trigger = tr.toString();
+
+                                Integer count = triggerCounts.get(trigger);
+                                if (count == null) count = 0;
+
+                                triggerCounts.put(trigger, count + 1);
+                            }
+                        }
+                    }
+
+                    String topTheme = mostFrequentKey(themeCounts);
+                    String topTrigger = mostFrequentKey(triggerCounts);
+
+                    if (topTheme == null || topTrigger == null) {
+                        if (insightText != null)
+                            insightText.setText("Insight: Keep offloading to discover patterns.");
+                        return;
+                    }
+
+                    String message = "Insight: You often feel "
+                            + prettyLabel(topTheme).toLowerCase()
+                            + " after "
+                            + prettyLabel(topTrigger).toLowerCase() + ".";
+
+                    if (insightText != null)
+                        insightText.setText(message);
+
+                })
+                .addOnFailureListener(e ->
+                        Log.e(TAG, "Insight generation failed", e));
+    }
+
+//ADDED TO HOME ACTIVTY XML
+<TextView
+                    android:id="@+id/insightText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Insight: —"
+                    android:textSize="14sp"
+                    android:textColor="#2E3A3F"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="16dp"/>
