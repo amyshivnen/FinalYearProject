@@ -1,0 +1,129 @@
+package com.example.spacewithin;
+
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.widget.CalendarView;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+
+public class CalenderActivity extends AppCompatActivity {
+
+    private FirebaseFirestore firestore;
+    private FirebaseAuth auth;
+
+    private CalendarView calendarView;
+    private TextView dayThemes;
+    private TextView dayTriggers;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_calender);
+
+        firestore = FirebaseFirestore.getInstance();
+        auth = FirebaseAuth.getInstance();
+
+        calendarView = findViewById(R.id.calendarView);
+        dayThemes = findViewById(R.id.dayThemes);
+        dayTriggers = findViewById(R.id.dayTriggers);
+
+        Calendar today = Calendar.getInstance();
+        loadReflectionForDate(
+                today.get(Calendar.YEAR),
+                today.get(Calendar.MONTH),
+                today.get(Calendar.DAY_OF_MONTH)
+        );
+
+        calendarView.setOnDateChangeListener((view, year, month, dayOfMonth) ->
+                loadReflectionForDate(year, month, dayOfMonth)
+        );
+    }
+
+    //---------- REFLECTION ----------//
+    private void loadReflectionForDate(int year, int month, int day) {
+        if (auth.getCurrentUser() == null) {
+            if (dayThemes != null) dayThemes.setText("Please log in to view reflections.");
+            if (dayTriggers != null) dayTriggers.setText("-");
+            return;
+        }
+
+        String userId = auth.getCurrentUser().getUid();
+
+        Calendar start = Calendar.getInstance();
+        start.set(year, month, day, 0, 0, 0);
+        start.set(Calendar.MILLISECOND, 0);
+
+        Calendar end = Calendar.getInstance();
+        end.set(year, month, day, 23, 59, 59);
+        end.set(Calendar.MILLISECOND, 999);
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .whereGreaterThanOrEqualTo("created_at", new Timestamp(start.getTime()))
+                .whereLessThanOrEqualTo("created_at", new Timestamp(end.getTime()))
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        if (dayThemes != null) dayThemes.setText("No reflections this day.");
+                        if (dayTriggers != null) dayTriggers.setText("No triggers logged.");
+                        return;
+                    }
+
+                    DocumentSnapshot doc = snapshot.getDocuments().get(0);
+
+                    List<?> themes = (List<?>) doc.get("themes");
+                    List<?> triggers = (List<?>) doc.get("triggers");
+
+                    if (dayThemes != null) dayThemes.setText(prettyJoin(themes, "No themes logged."));
+                    if (dayTriggers != null) dayTriggers.setText(prettyJoin(triggers, "No triggers logged."));
+                })
+                .addOnFailureListener(e -> {
+                    if (dayThemes != null) dayThemes.setText("Couldn’t load data.");
+                    if (dayTriggers != null) dayTriggers.setText("-");
+                });
+    }
+
+    private String prettyJoin(List<?> items, String emptyFallback) {
+        if (items == null || items.isEmpty()) return emptyFallback;
+
+        ArrayList<String> out = new ArrayList<>();
+        for (Object o : items) {
+            if (o == null) continue;
+            String raw = o.toString().trim();
+            if (raw.isEmpty()) continue;
+            out.add(prettyLabel(raw));
+        }
+
+        if (out.isEmpty()) return emptyFallback;
+        return TextUtils.join(", ", out);
+    }
+
+    private String prettyLabel(String raw) {
+        if (raw == null) return "";
+
+        String s = raw.replace("_", " ").trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty()) return s;
+
+        String[] parts = s.split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p.isEmpty()) continue;
+            sb.append(Character.toUpperCase(p.charAt(0)))
+                    .append(p.substring(1))
+                    .append(" ");
+        }
+        return sb.toString().trim();
+    }
+}
