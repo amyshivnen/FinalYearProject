@@ -1,0 +1,108 @@
+private void renderScores(
+            Map<String, Integer> total,
+            Map<String, Integer> helpful,
+            Map<String, Integer> weekTotal,
+            Map<String, Integer> weekHelpful,
+            Map<String, Integer> prevTotal,
+            Map<String, Integer> prevHelpful
+    ) {
+
+        if (scoresContainer == null) return;
+        scoresContainer.removeAllViews();
+
+        // ---------------- MOST HELPFUL TOOL (weekly) ---------------- //
+        String bestTool = null;
+        double bestPct = -1;
+
+        for (String tool : weekTotal.keySet()) {
+            int t = safeGet(weekTotal, tool);
+            int h = safeGet(weekHelpful, tool);
+            if (t == 0) continue;
+
+            double pct = (h * 100.0) / t;
+            if (pct > bestPct) {
+                bestPct = pct;
+                bestTool = tool;
+            }
+        }
+
+        if (topToolText != null) {
+            if (bestTool == null) {
+                topToolText.setText("Most helpful this week: Not enough data yet");
+            } else {
+                topToolText.setText("Most helpful this week: " + prettyToolName(bestTool) + " (" + Math.round(bestPct) + "%)");
+            }
+        }
+
+        // ---------------- WEEKLY CHANGE ---------------- //
+        int thisWeekTotalCount = sum(weekTotal);
+        double thisWeekPct = percent(sum(weekHelpful), thisWeekTotalCount);
+
+        double prevWeekPct = percent(sum(prevHelpful), sum(prevTotal));
+        double diff = thisWeekPct - prevWeekPct;
+
+        if (weeklyChangeText != null) {
+            if (thisWeekTotalCount == 0) {
+                weeklyChangeText.setText("Weekly change: Not enough data yet");
+            } else {
+                String sign = diff >= 0 ? "+" : "";
+                weeklyChangeText.setText("Weekly change: " + sign + Math.round(diff) + "% vs last week");
+            }
+        }
+
+        // ---------------- WEEKLY LEADERBOARD ---------------- //
+        List<String> tools = new ArrayList<>(weekTotal.keySet());
+
+        // Sort tools by % helpful, then by usage count
+        java.util.Collections.sort(tools, (a, b) -> {
+            int aTotal = safeGet(weekTotal, a);
+            int bTotal = safeGet(weekTotal, b);
+
+            int aHelpful = safeGet(weekHelpful, a);
+            int bHelpful = safeGet(weekHelpful, b);
+
+            double aPct = percent(aHelpful, aTotal);
+            double bPct = percent(bHelpful, bTotal);
+
+            int cmp = Double.compare(bPct, aPct);
+            if (cmp != 0) return cmp;
+
+            return Integer.compare(bTotal, aTotal);
+        });
+
+        LayoutInflater inflater = getLayoutInflater();
+        int rank = 1;
+
+        for (String tool : tools) {
+            int totalUses = safeGet(weekTotal, tool);
+            int helpfulUses = safeGet(weekHelpful, tool);
+
+            int pct = (int) Math.round(percent(helpfulUses, totalUses));
+
+            View row = inflater.inflate(R.layout.item_score_row, scoresContainer, false);
+
+            TextView toolName = row.findViewById(R.id.toolName);
+            TextView toolPct = row.findViewById(R.id.toolPct);
+            ProgressBar bar = row.findViewById(R.id.toolBar);
+
+            String medal = "";
+            if (rank == 1) medal = "🥇 ";
+            else if (rank == 2) medal = "🥈 ";
+            else if (rank == 3) medal = "🥉 ";
+
+            if (toolName != null) {
+                toolName.setText(medal + "#" + rank + " " + prettyToolName(tool));
+            }
+
+            if (toolPct != null) {
+                toolPct.setText(pct + "% helpful • " + totalUses + " uses");
+            }
+
+            if (bar != null) {
+                bar.setProgress(pct);
+            }
+
+            scoresContainer.addView(row);
+            rank++;
+        }
+    }
