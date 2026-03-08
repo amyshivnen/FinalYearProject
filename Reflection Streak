@@ -1,0 +1,80 @@
+    private void loadReflectionStreak() {
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .orderBy("created_at", Query.Direction.DESCENDING)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (streakText == null) return;
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        streakText.setText("🌱 Start your reflection streak today");
+                        return;
+                    }
+
+                    HashSet<String> uniqueDays = new HashSet<>();
+
+                    SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+                    sdf.setTimeZone(TimeZone.getDefault());
+
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        Object raw = doc.get("created_at");
+                        Date date = null;
+
+                        if (raw instanceof Timestamp) {
+                            date = ((Timestamp) raw).toDate();
+                        } else if (raw instanceof Long) {
+                            date = new Date((Long) raw);
+                        }
+
+                        if (date != null) {
+                            uniqueDays.add(sdf.format(date));
+                        }
+                    }
+
+                    if (uniqueDays.isEmpty()) {
+                        streakText.setText("🌱 Start your reflection streak today");
+                        return;
+                    }
+
+                    Calendar cal = Calendar.getInstance();
+                    int streak = 0;
+
+                    while (true) {
+                        String dayKey = sdf.format(cal.getTime());
+
+                        if (uniqueDays.contains(dayKey)) {
+                            streak++;
+                            cal.add(Calendar.DAY_OF_YEAR, -1);
+                        } else {
+                            break;
+                        }
+                    }
+
+                    if (streak == 0) {
+                        streakText.setText("🌱 Start your reflection streak today");
+                    } else {
+                        String label = streak == 1 ? "day" : "days";
+                        streakText.setText("🔥 " + streak + " " + label + " reflection streak");
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Reflection streak failed", e);
+                    if (streakText != null) {
+                        streakText.setText("🔥 Streak unavailable");
+                    }
+                });
+    }
+
+// XML - IN activity_home.xml
+<TextView
+                android:id="@+id/streakText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🌱 Start your reflection streak today"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textColor="#2E3A3F"
+                android:layout_marginBottom="16dp" />
