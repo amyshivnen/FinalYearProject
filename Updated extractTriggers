@@ -1,0 +1,46 @@
+ private void analyseEmotionsThenUpload(String transcript) {
+// added to analyseEmotionsThenUpload instead of hard coded prompted triggers 
+       
+                                        "Identify 0–3 likely TRIGGERS based on the user's own words.\n" +
+                                        "Triggers should be short natural-language phrases, not codes or enum labels.\n" +
+                                        "Examples: Work pressure, Exam deadlines, Poor sleep, Family tension, Social comparison.\n" +
+                                        "Do not use underscores or all caps.\n\n" +
+                                        "TRIGGERS:\n" +
+                                        "- Exam deadlines\n\n" +
+
+
+    // ---------------- EXTRACT TRIGGERS ---------------- //
+    private java.util.List<String> extractTriggers(String aiText) {
+        java.util.List<String> triggers = new java.util.ArrayList<>();
+
+        try {
+            if (!aiText.contains("TRIGGERS:")) return triggers;
+
+            String after = aiText.split("TRIGGERS:")[1];
+            String triggerBlock = after.contains("RECOMMENDED TOOLS:")
+                    ? after.split("RECOMMENDED TOOLS:")[0].trim()
+                    : after.trim();
+
+            String[] lines = triggerBlock.split("\n");
+            for (String line : lines) {
+                String t = line.replace("-", "").trim();
+                if (t.isEmpty()) continue;
+
+                t = t.replaceAll("[^a-zA-Z0-9\\s'/-]", "")
+                        .trim()
+                        .replaceAll("\\s+", " ");
+
+                if (t.isEmpty()) continue;
+
+                t = toTitleCase(t);
+
+                if (!triggers.contains(t)) {
+                    triggers.add(t);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "extractTriggers failed", e);
+        }
+
+        return triggers;
+    }
