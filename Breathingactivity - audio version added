@@ -1,0 +1,220 @@
+package com.example.spacewithin;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.media.MediaPlayer;
+import android.os.Bundle;
+import android.os.Handler;
+import android.widget.Button;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public class BreathingActivity extends AppCompatActivity {
+
+    private TextView breathingText;
+    private Button startBreathingBtn, helpfulYesBtn, helpfulNoBtn;
+
+    private String currentTheme;
+    private boolean running = false;
+
+    private FirebaseFirestore firestore;
+    private FirebaseAuth auth;
+    private MediaPlayer mediaPlayer;
+
+    private Handler handler = new Handler();
+    private Runnable promptRunnable;
+
+    private static final String PREFS = "offload_prefs";
+    private static final String PREF_DEVICE_ID = "device_id";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_breathing);
+
+        breathingText = findViewById(R.id.breathingText);
+        startBreathingBtn = findViewById(R.id.startBreathingBtn);
+        helpfulYesBtn = findViewById(R.id.helpfulYesBtn);
+        helpfulNoBtn = findViewById(R.id.helpfulNoBtn);
+
+        currentTheme = getIntent().getStringExtra("theme");
+
+        firestore = FirebaseFirestore.getInstance();
+        auth = FirebaseAuth.getInstance();
+
+        breathingText.setText("Press start to begin your guided breathing session.");
+
+        mediaPlayer = MediaPlayer.create(this, R.raw.breathing_tool);
+
+        if (mediaPlayer != null) {
+            mediaPlayer.setOnCompletionListener(mp -> stopSession(true));
+        }
+
+        startBreathingBtn.setOnClickListener(v -> {
+            if (running) {
+                stopSession(false);
+            } else {
+                startSession();
+            }
+        });
+
+        helpfulYesBtn.setOnClickListener(v -> saveFeedback(true));
+        helpfulNoBtn.setOnClickListener(v -> saveFeedback(false));
+    }
+
+    //---------- START SESSION -----------//
+    private void startSession() {
+        if (mediaPlayer == null) {
+            Toast.makeText(this, "Audio could not be loaded.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        running = true;
+        startBreathingBtn.setText("Stop Session");
+        breathingText.setText("Listen and follow the guidance.");
+
+        try {
+            mediaPlayer.seekTo(0);
+            mediaPlayer.start();
+            startPromptUpdates();
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not start session.", Toast.LENGTH_SHORT).show();
+            running = false;
+            startBreathingBtn.setText("Start Session");
+        }
+    }
+
+    //----------- READABLE PROMPTS ---------//
+    private void startPromptUpdates() {
+        promptRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!running || mediaPlayer == null) return;
+
+                int position = mediaPlayer.getCurrentPosition();
+                updatePromptForTime(position);
+
+                handler.postDelayed(this, 1000);
+            }
+        };
+
+        handler.post(promptRunnable);
+    }
+
+    //-------- LYRICS FROM AUDIO --------- //
+    private void updatePromptForTime(int positionMs) {
+        int seconds = positionMs / 1000;
+
+        if (seconds < 6) {
+            breathingText.setText("When you're ready, take a deep breath in and a deep breath out.");
+        } else if (seconds < 24) {
+            breathingText.setText("Breathe naturally and notice the breath entering and leaving your body.");
+        } else if (seconds < 34) {
+            breathingText.setText("Allow your shoulders and neck to relax. Just stay aware of your breathing.");
+        } else if (seconds < 49) {
+            breathingText.setText("Focus on how your body feels. What sensations do you notice?");
+        } else if (seconds < 58) {
+            breathingText.setText("Notice your feet on the floor and your clothes against your skin.");
+        } else if (seconds < 65) {
+            breathingText.setText("Scan your body from the top of your head down to your toes.");
+        } else if (seconds < 82) {
+            breathingText.setText("Notice your thoughts and feelings without judgement or needing to change them.");
+        } else if (seconds < 89) {
+            breathingText.setText("Take one more breath and bring this awareness into the next moments of your day.");
+        } else {
+            breathingText.setText("Session complete. Take this calm with you into the rest of your day.");
+        }
+    }
+
+    //---------- STOP SESSION -------//
+    private void stopSession(boolean completed) {
+        running = false;
+
+        handler.removeCallbacksAndMessages(null);
+
+        if (mediaPlayer != null) {
+            try {
+                if (mediaPlayer.isPlaying()) {
+                    mediaPlayer.pause();
+                }
+                mediaPlayer.seekTo(0);
+            } catch (Exception ignored) {
+            }
+        }
+
+        startBreathingBtn.setText("Start Session");
+
+        if (completed) {
+            breathingText.setText("Session complete. Take this calm with you into the rest of your day.");
+        } else {
+            breathingText.setText("Press start to begin your guided breathing session.");
+        }
+    }
+ //------------- SAVE FEEDBACK TO FIRESTORE -------- /////
+    private void saveFeedback(boolean helpful) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("tool", "Breathing");
+        data.put("theme", currentTheme);
+        data.put("helpful", helpful);
+        data.put("timestamp", System.currentTimeMillis());
+        data.put("user_id", getUserOrDeviceId());
+
+        firestore.collection("tool_feedback")
+                .add(data)
+                .addOnSuccessListener(doc ->
+                        Toast.makeText(this, "Thanks for your feedback", Toast.LENGTH_SHORT).show()
+                )
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "Failed to save feedback", Toast.LENGTH_SHORT).show()
+                );
+    }
+
+    // ---------------- USER / DEVICE ID ---------------- //
+    private String getUserOrDeviceId() {
+        if (auth.getCurrentUser() != null) return auth.getCurrentUser().getUid();
+
+        SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String id = prefs.getString(PREF_DEVICE_ID, null);
+
+        if (id == null) {
+            id = UUID.randomUUID().toString();
+            prefs.edit().putString(PREF_DEVICE_ID, id).apply();
+        }
+        return id;
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (running) {
+            stopSession(false);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+
+        handler.removeCallbacksAndMessages(null);
+
+        if (mediaPlayer != null) {
+            try {
+                if (mediaPlayer.isPlaying()) {
+                    mediaPlayer.stop();
+                }
+            } catch (Exception ignored) {
+            }
+            mediaPlayer.release();
+            mediaPlayer = null;
+        }
+    }
+}
