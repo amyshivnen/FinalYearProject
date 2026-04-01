@@ -1,0 +1,108 @@
+    // ---------- REFLECTION STREAK ---------//
+    private void loadReflectionStreak() {
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .orderBy("created_at", Query.Direction.DESCENDING)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (streakText == null) return;
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        streakText.setText("🌱 Start your offload streak today");
+                        return;
+                    }
+
+                    HashSet<String> uniqueDays = new HashSet<>();
+
+                    SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+                    sdf.setTimeZone(TimeZone.getDefault());
+
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        Object raw = doc.get("created_at");
+                        Date date = null;
+
+                        if (raw instanceof Timestamp) {
+                            date = ((Timestamp) raw).toDate();
+                        } else if (raw instanceof Long) {
+                            date = new Date((Long) raw);
+                        }
+
+                        if (date != null) {
+                            uniqueDays.add(sdf.format(date));
+                        }
+                    }
+
+                    if (uniqueDays.isEmpty()) {
+                        streakText.setText("🌱 Start your offload streak today");
+                        return;
+                    }
+
+                    Calendar cal = Calendar.getInstance();
+                    String todayKey = sdf.format(cal.getTime());
+
+                    int streak = 0;
+
+                    while (true) {
+                        String dayKey = sdf.format(cal.getTime());
+
+                        if (uniqueDays.contains(dayKey)) {
+                            streak++;
+                            cal.add(Calendar.DAY_OF_YEAR, -1);
+                        } else {
+                            break;
+                        }
+                    }
+
+                    boolean hasTodayReflection = uniqueDays.contains(todayKey);
+
+                    if (streak == 0 && hasTodayReflection) {
+                        streakText.setText("🌱 You checked in today — keep it going");
+                    } else if (streak == 0) {
+                        streakText.setText("🎙 You haven’t offloaded today yet");
+                    } else if (hasTodayReflection) {
+                        String label = streak == 1 ? "day" : "days";
+                        streakText.setText("🔥 " + streak + " " + label + " offload streak — keep it going");
+                    } else {
+                        streakText.setText("🎙 It’s been a little while — try a quick offload");
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Offload streak failed", e);
+                    if (streakText != null) {
+                        streakText.setText("🌱 Check in with yourself today");
+                    }
+                });
+    }
+
+UPADTED HOME XML FOR OFFLOAD STREAK 
+          <LinearLayout
+                android:id="@+id/streakRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="16dp">
+
+                <TextView
+                    android:id="@+id/streakText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="🌱 Start your offload streak today"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="#2E3A3F" />
+
+                <ImageButton
+                    android:id="@+id/offloadPromptBtn"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@android:color/transparent"
+                    android:src="@android:drawable/ic_btn_speak_now"
+                    app:tint="@color/pink_medium"
+                    android:contentDescription="Start Offload" />
+            </LinearLayout>
+
