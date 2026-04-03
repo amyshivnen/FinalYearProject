@@ -1,0 +1,264 @@
+// ---------------- EMOTIONAL THEMES ---------------- //
+    private void loadThemeStats() {
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .orderBy("created_at", Query.Direction.DESCENDING)
+                .limit(4)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (themePieChart == null) return;
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        themePieChart.clear();
+                        themePieChart.setNoDataText("No emotional themes yet.\nTry Offload to get your first insights");
+                        themePieChart.invalidate();
+                        return;
+                    }
+
+                    Map<String, Integer> counts = new HashMap<>();
+                    int totalThemes = 0;
+
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        Object raw = doc.get("themes");
+                        if (!(raw instanceof List)) continue;
+
+                        List<?> themeList = (List<?>) raw;
+                        for (Object obj : themeList) {
+                            if (obj == null) continue;
+
+                            String theme = obj.toString().trim();
+                            if (theme.isEmpty()) continue;
+
+                            Integer cur = counts.get(theme);
+                            if (cur == null) cur = 0;
+                            counts.put(theme, cur + 1);
+                            totalThemes++;
+                        }
+                    }
+
+                    if (totalThemes == 0 || counts.isEmpty()) {
+                        themePieChart.clear();
+                        themePieChart.setNoDataText("No themes found in your recent offloads.");
+                        themePieChart.invalidate();
+                        return;
+                    }
+
+                    List<PieEntry> entries = new ArrayList<>();
+                    List<Map.Entry<String, Integer>> sorted = new ArrayList<>(counts.entrySet());
+
+                    java.util.Collections.sort(sorted, (a, b) -> {
+                        int av = a.getValue() == null ? 0 : a.getValue();
+                        int bv = b.getValue() == null ? 0 : b.getValue();
+                        return Integer.compare(bv, av);
+                    });
+
+                    int shown = 0;
+                    for (Map.Entry<String, Integer> entry : sorted) {
+                        String theme = entry.getKey();
+                        int count = entry.getValue() == null ? 0 : entry.getValue();
+
+                        entries.add(new PieEntry((float) count, prettyLabel(theme)));
+
+                        shown++;
+                        if (shown >= 4) break;
+                    }
+
+                    PieDataSet dataSet = new PieDataSet(entries, "");
+                    // Pie chart colours
+                    ArrayList<Integer> pinkColors = new ArrayList<>();
+                    pinkColors.add(Color.parseColor("#F8BBD0")); // light pink
+                    pinkColors.add(Color.parseColor("#F48FB1")); // soft pink
+                    pinkColors.add(Color.parseColor("#EC407A")); // medium pink
+                    pinkColors.add(Color.parseColor("#AD1457")); // darker pink
+
+                    dataSet.setColors(pinkColors);
+                    dataSet.setSliceSpace(3f);
+                    dataSet.setSelectionShift(5f);
+
+                    PieData data = new PieData(dataSet);
+                    data.setValueFormatter(new PercentFormatter(themePieChart));
+                    data.setValueTextSize(12f);
+                    data.setValueTextColor(Color.WHITE);
+
+                    themePieChart.setData(data);
+                    themePieChart.highlightValues(null);
+                    themePieChart.invalidate();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Dashboard load failed", e);
+                    if (themePieChart != null) {
+                        themePieChart.clear();
+                        themePieChart.setNoDataText("Couldn’t load dashboard data.");
+                        themePieChart.invalidate();
+                    }
+                });
+    }
+
+    // ---------------- RECENT TRIGGERS ---------------- //
+    private void loadTriggerPatterns() {
+        if (triggerPieChart == null) return;
+
+        String userId = getUserOrDeviceId();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .orderBy("created_at", Query.Direction.DESCENDING)
+                .limit(4)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        triggerPieChart.clear();
+                        triggerPieChart.setNoDataText("No triggers yet. Try Offload.");
+                        triggerPieChart.invalidate();
+                        return;
+                    }
+
+                    Map<String, Integer> counts = new HashMap<>();
+                    int total = 0;
+
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        Object raw = doc.get("triggers");
+                        if (!(raw instanceof List)) continue;
+
+                        List<?> list = (List<?>) raw;
+                        for (Object obj : list) {
+                            if (obj == null) continue;
+
+                            String trig = obj.toString().trim();
+                            if (trig.isEmpty()) continue;
+
+                            Integer cur = counts.get(trig);
+                            if (cur == null) cur = 0;
+                            counts.put(trig, cur + 1);
+                            total++;
+                        }
+                    }
+
+                    if (total == 0 || counts.isEmpty()) {
+                        triggerPieChart.clear();
+                        triggerPieChart.setNoDataText("No triggers found in your recent offloads.");
+                        triggerPieChart.invalidate();
+                        return;
+                    }
+
+                    List<PieEntry> entries = new ArrayList<>();
+                    List<Map.Entry<String, Integer>> sorted = new ArrayList<>(counts.entrySet());
+
+                    java.util.Collections.sort(sorted, (a, b) -> {
+                        int av = a.getValue() == null ? 0 : a.getValue();
+                        int bv = b.getValue() == null ? 0 : b.getValue();
+                        return Integer.compare(bv, av);
+                    });
+
+                    int shown = 0;
+                    for (Map.Entry<String, Integer> entry : sorted) {
+                        String trigger = entry.getKey();
+                        int count = entry.getValue() == null ? 0 : entry.getValue();
+
+                        entries.add(new PieEntry((float) count, prettyLabel(trigger)));
+
+                        shown++;
+                        if (shown >= 4) break;
+                    }
+
+                    PieDataSet dataSet = new PieDataSet(entries, "");
+                    ArrayList<Integer> pinkColors = new ArrayList<>();
+                    pinkColors.add(Color.parseColor("#F8BBD0")); // light pink
+                    pinkColors.add(Color.parseColor("#F48FB1")); // soft pink
+                    pinkColors.add(Color.parseColor("#EC407A")); // medium pink
+                    pinkColors.add(Color.parseColor("#AD1457")); // darker pink
+
+                    dataSet.setColors(pinkColors);
+                    dataSet.setSliceSpace(3f);
+                    dataSet.setSelectionShift(5f);
+
+                    PieData data = new PieData(dataSet);
+                    data.setValueFormatter(new PercentFormatter(triggerPieChart));
+                    data.setValueTextSize(12f);
+                    data.setValueTextColor(Color.WHITE);
+
+                    triggerPieChart.setData(data);
+                    triggerPieChart.highlightValues(null);
+                    triggerPieChart.invalidate();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Trigger load failed", e);
+                    if (triggerPieChart != null) {
+                        triggerPieChart.clear();
+                        triggerPieChart.setNoDataText("Couldn’t load recent triggers.");
+                        triggerPieChart.invalidate();
+                    }
+                });
+    }
+ADDED TO HOMEACTIVITY
+
+    //-------REUSABLE PIE CHAT--------//
+    private void setupPieChart(PieChart chart, String centerText) {
+        if (chart == null) return;
+
+        chart.setUsePercentValues(true);
+        chart.getDescription().setEnabled(false);
+        chart.setDrawHoleEnabled(true);
+        chart.setHoleRadius(45f);
+        chart.setTransparentCircleRadius(50f);
+        chart.setCenterText(centerText);
+        chart.setCenterTextSize(14f);
+
+        // remove text
+        chart.setDrawEntryLabels(false);
+
+        // list of themes/triggers
+        chart.getLegend().setEnabled(true);
+        chart.getLegend().setWordWrapEnabled(true);
+        chart.getLegend().setTextSize(12f);
+        chart.getLegend().setFormSize(10f);
+        chart.getLegend().setXEntrySpace(8f);
+        chart.getLegend().setYEntrySpace(6f);
+        chart.getLegend().setVerticalAlignment(
+                com.github.mikephil.charting.components.Legend.LegendVerticalAlignment.BOTTOM
+        );
+        chart.getLegend().setHorizontalAlignment(
+                com.github.mikephil.charting.components.Legend.LegendHorizontalAlignment.CENTER
+        );
+        chart.getLegend().setOrientation(
+                com.github.mikephil.charting.components.Legend.LegendOrientation.HORIZONTAL
+        );
+        chart.getLegend().setDrawInside(false);
+
+        chart.setNoDataText("No data available yet.");
+    }
+
+XML UPDATED TO INCLUDE PIECHART
+ <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="Emotional themes"
+                android:textColor="#2E3A3F"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <com.github.mikephil.charting.charts.PieChart
+                android:id="@+id/themePieChart"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginBottom="18dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:text="Recent triggers"
+                android:textColor="#2E3A3F"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <com.github.mikephil.charting.charts.PieChart
+                android:id="@+id/triggerPieChart"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginBottom="18dp" />
