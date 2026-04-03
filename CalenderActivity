@@ -1,21 +1,27 @@
 package com.example.spacewithin;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.widget.CalendarView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class CalenderActivity extends AppCompatActivity {
 
@@ -25,6 +31,10 @@ public class CalenderActivity extends AppCompatActivity {
     private CalendarView calendarView;
     private TextView dayThemes;
     private TextView dayTriggers;
+    private RecyclerView dayHistoryRecyclerView;
+
+    private HistoryAdapter historyAdapter;
+    private List<VoiceNote> dayVoiceNotes;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,6 +47,13 @@ public class CalenderActivity extends AppCompatActivity {
         calendarView = findViewById(R.id.calendarView);
         dayThemes = findViewById(R.id.dayThemes);
         dayTriggers = findViewById(R.id.dayTriggers);
+        dayHistoryRecyclerView = findViewById(R.id.dayHistoryRecyclerView);
+        setupBottomNav(R.id.nav_calendar);
+
+        dayVoiceNotes = new ArrayList<>();
+        historyAdapter = new HistoryAdapter(this, dayVoiceNotes);
+        dayHistoryRecyclerView.setLayoutManager(new LinearLayoutManager(this));
+        dayHistoryRecyclerView.setAdapter(historyAdapter);
 
         Calendar today = Calendar.getInstance();
         loadReflectionForDate(
@@ -50,11 +67,13 @@ public class CalenderActivity extends AppCompatActivity {
         );
     }
 
-    //---------- REFLECTION ----------//
+    // ---------- LOAD DAILY REFLECTIONS ---------- //
     private void loadReflectionForDate(int year, int month, int day) {
         if (auth.getCurrentUser() == null) {
-            if (dayThemes != null) dayThemes.setText("Please log in to view reflections.");
-            if (dayTriggers != null) dayTriggers.setText("-");
+            dayThemes.setText("Please log in to view reflections.");
+            dayTriggers.setText("-");
+            dayVoiceNotes.clear();
+            historyAdapter.notifyDataSetChanged();
             return;
         }
 
@@ -75,39 +94,101 @@ public class CalenderActivity extends AppCompatActivity {
                 .get()
                 .addOnSuccessListener(snapshot -> {
 
+                    dayVoiceNotes.clear();
+
                     if (snapshot == null || snapshot.isEmpty()) {
-                        if (dayThemes != null) dayThemes.setText("No reflections this day.");
-                        if (dayTriggers != null) dayTriggers.setText("No triggers logged.");
+                        dayThemes.setText("No reflections this day.");
+                        dayTriggers.setText("No triggers logged.");
+                        historyAdapter.notifyDataSetChanged();
                         return;
                     }
 
-                    DocumentSnapshot doc = snapshot.getDocuments().get(0);
+                    Set<String> allThemes = new LinkedHashSet<>();
+                    Set<String> allTriggers = new LinkedHashSet<>();
 
-                    List<?> themes = (List<?>) doc.get("themes");
-                    List<?> triggers = (List<?>) doc.get("triggers");
+                    for (QueryDocumentSnapshot doc : snapshot) {
+                        VoiceNote note = doc.toObject(VoiceNote.class);
+                        dayVoiceNotes.add(note);
 
-                    if (dayThemes != null) dayThemes.setText(prettyJoin(themes, "No themes logged."));
-                    if (dayTriggers != null) dayTriggers.setText(prettyJoin(triggers, "No triggers logged."));
+                        List<String> themes = (List<String>) doc.get("themes");
+                        List<String> triggers = (List<String>) doc.get("triggers");
+
+                        if (themes != null) {
+                            for (String theme : themes) {
+                                if (theme != null && !theme.trim().isEmpty()) {
+                                    allThemes.add(prettyLabel(theme));
+                                }
+                            }
+                        }
+
+                        if (triggers != null) {
+                            for (String trigger : triggers) {
+                                if (trigger != null && !trigger.trim().isEmpty()) {
+                                    allTriggers.add(prettyLabel(trigger));
+                                }
+                            }
+                        }
+                    }
+
+                    dayThemes.setText(
+                            allThemes.isEmpty()
+                                    ? "No themes logged."
+                                    : TextUtils.join(", ", allThemes)
+                    );
+
+                    dayTriggers.setText(
+                            allTriggers.isEmpty()
+                                    ? "No triggers logged."
+                                    : TextUtils.join(", ", allTriggers)
+                    );
+//ADDED HISTORY TO CALENDER TO USERS CAN LISTEN BACK ON RECORDINGS
+                    historyAdapter.notifyDataSetChanged(); 
                 })
                 .addOnFailureListener(e -> {
-                    if (dayThemes != null) dayThemes.setText("Couldn’t load data.");
-                    if (dayTriggers != null) dayTriggers.setText("-");
+                    dayThemes.setText("Couldn’t load data.");
+                    dayTriggers.setText("-");
+                    dayVoiceNotes.clear();
+                    historyAdapter.notifyDataSetChanged();
                 });
     }
 
-    private String prettyJoin(List<?> items, String emptyFallback) {
-        if (items == null || items.isEmpty()) return emptyFallback;
+    //-----MENU------//
+    private void setupBottomNav(int selectedItemId) {
+        BottomNavigationView bottomNav = findViewById(R.id.bottomNav);
+        if (bottomNav == null) return;
 
-        ArrayList<String> out = new ArrayList<>();
-        for (Object o : items) {
-            if (o == null) continue;
-            String raw = o.toString().trim();
-            if (raw.isEmpty()) continue;
-            out.add(prettyLabel(raw));
-        }
+        bottomNav.setSelectedItemId(selectedItemId);
 
-        if (out.isEmpty()) return emptyFallback;
-        return TextUtils.join(", ", out);
+        bottomNav.setOnItemSelectedListener(item -> {
+            int id = item.getItemId();
+
+            if (id == selectedItemId) {
+                return true;
+            }
+
+            if (id == R.id.nav_dashboard) {
+                startActivity(new Intent(this, HomeActivity.class));
+                return true;
+            } else if (id == R.id.nav_offload) {
+                startActivity(new Intent(this, OffloadActivity.class));
+                return true;
+            } else if (id == R.id.nav_scores) {
+                startActivity(new Intent(this, ScoresActivity.class));
+                return true;
+            } else if (id == R.id.nav_calendar) {
+                startActivity(new Intent(this, CalenderActivity.class));
+                return true;
+            } else if (id == R.id.nav_logout) {
+                FirebaseAuth.getInstance().signOut();
+                Intent intent = new Intent(this, LoginActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+                return true;
+            }
+
+            return false;
+        });
     }
 
     private String prettyLabel(String raw) {
@@ -118,12 +199,14 @@ public class CalenderActivity extends AppCompatActivity {
 
         String[] parts = s.split("\\s+");
         StringBuilder sb = new StringBuilder();
+
         for (String p : parts) {
             if (p.isEmpty()) continue;
             sb.append(Character.toUpperCase(p.charAt(0)))
                     .append(p.substring(1))
                     .append(" ");
         }
+
         return sb.toString().trim();
     }
 }
