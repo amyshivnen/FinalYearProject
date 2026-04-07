@@ -127,3 +127,21 @@ public class TrendsActivity extends AppCompatActivity {
         fromDateText.setText("From: " + sdf.format(fromCalendar.getTime()));
         toDateText.setText("To: " + sdf.format(toCalendar.getTime()));
     }
+
+ //-------LINE CHART------//
+    private void setupChart() {
+        if (trendsChart == null) return;
+
+        trendsChart.getDescription().setEnabled(false);
+        trendsChart.setNoDataText("No trend data available.");
+        trendsChart.setDrawGridBackground(false);
+        trendsChart.setExtraOffsets(8f, 8f, 8f, 8f);
+
+        XAxis xAxis = trendsChart.getXAxis();
+        xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
+        xAxis.setGranularity(1f);
+        xAxis.setDrawGridLines(false);
+
+        trendsChart.getAxisRight().setEnabled(false);
+        trendsChart.getLegend().setEnabled(true);
+    }
