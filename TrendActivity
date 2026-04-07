@@ -145,3 +145,224 @@ public class TrendsActivity extends AppCompatActivity {
         trendsChart.getAxisRight().setEnabled(false);
         trendsChart.getLegend().setEnabled(true);
     }
+
+    // ---------LOAD THEME TRENDS-------- //
+    private void loadThemeTrends() {
+        if (fromCalendar.after(toCalendar)) {
+            Toast.makeText(this, "From date must be before To date", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String userId = getUserOrDeviceId();
+        Date fromDate = fromCalendar.getTime();
+        Date toDate = toCalendar.getTime();
+
+        firestore.collection("voice_notes")
+                .whereEqualTo("user_id", userId)
+                .whereGreaterThanOrEqualTo("created_at", new Timestamp(fromDate))
+                .whereLessThanOrEqualTo("created_at", new Timestamp(toDate))
+                .orderBy("created_at", Query.Direction.ASCENDING)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+
+                    if (snapshot == null || snapshot.isEmpty()) {
+                        trendsChart.clear();
+                        trendsChart.invalidate();
+                        trendsSummaryText.setText("No offloads found in this date range.");
+                        return;
+                    }
+
+                    SimpleDateFormat dayKeyFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+                    dayKeyFormat.setTimeZone(java.util.TimeZone.getDefault());
+
+                    Map<String, Map<String, Integer>> dayThemeCounts = new HashMap<>();
+                    Map<String, Integer> overallThemeCounts = new HashMap<>();
+                    List<String> orderedDays = new ArrayList<>();
+
+                    for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                        Object rawDate = doc.get("created_at");
+                        Date createdAt = null;
+
+                        if (rawDate instanceof Timestamp) {
+                            createdAt = ((Timestamp) rawDate).toDate();
+                        } else if (rawDate instanceof Long) {
+                            createdAt = new Date((Long) rawDate);
+                        }
+
+                        if (createdAt == null) continue;
+
+                        String dayKey = dayKeyFormat.format(createdAt);
+
+                        if (!dayThemeCounts.containsKey(dayKey)) {
+                            dayThemeCounts.put(dayKey, new HashMap<>());
+                            orderedDays.add(dayKey);
+                        }
+
+                        Object rawThemes = doc.get("themes");
+                        if (!(rawThemes instanceof List)) continue;
+
+                        List<?> themes = (List<?>) rawThemes;
+                        for (Object obj : themes) {
+                            if (obj == null) continue;
+
+                            String theme = obj.toString().trim().toUpperCase(Locale.ROOT);
+                            if (theme.isEmpty()) continue;
+
+                            Map<String, Integer> countsForDay = dayThemeCounts.get(dayKey);
+
+                            Integer currentDayCount = countsForDay.get(theme);
+                            if (currentDayCount == null) currentDayCount = 0;
+                            countsForDay.put(theme, currentDayCount + 1);
+
+                            Integer currentOverall = overallThemeCounts.get(theme);
+                            if (currentOverall == null) currentOverall = 0;
+                            overallThemeCounts.put(theme, currentOverall + 1);
+                        }
+                    }
+
+                    if (overallThemeCounts.isEmpty() || orderedDays.isEmpty()) {
+                        trendsChart.clear();
+                        trendsChart.invalidate();
+                        trendsSummaryText.setText("No themes found in this date range.");
+                        return;
+                    }
+
+                    List<Map.Entry<String, Integer>> sortedThemes = new ArrayList<>(overallThemeCounts.entrySet());
+                    Collections.sort(sortedThemes, (a, b) -> Integer.compare(
+                            b.getValue() == null ? 0 : b.getValue(),
+                            a.getValue() == null ? 0 : a.getValue()
+                    ));
+
+                    List<String> topThemes = new ArrayList<>();
+                    int shown = 0;
+                    for (Map.Entry<String, Integer> entry : sortedThemes) {
+                        topThemes.add(entry.getKey());
+                        shown++;
+                        if (shown >= 3) break;
+                    }
+
+                    ArrayList<LineDataSet> dataSets = new ArrayList<>();
+
+                    ArrayList<Integer> pinkColors = new ArrayList<>();
+                    pinkColors.add(Color.parseColor("#EC407A"));
+                    pinkColors.add(Color.parseColor("#D81B60"));
+                    pinkColors.add(Color.parseColor("#F48FB1"));
+
+                    for (int i = 0; i < topThemes.size(); i++) {
+                        String theme = topThemes.get(i);
+                        ArrayList<Entry> entries = new ArrayList<>();
+
+                        for (int x = 0; x < orderedDays.size(); x++) {
+                            String day = orderedDays.get(x);
+                            Map<String, Integer> countsForDay = dayThemeCounts.get(day);
+
+                            int count = 0;
+                            if (countsForDay != null && countsForDay.get(theme) != null) {
+                                count = countsForDay.get(theme);
+                            }
+
+                            entries.add(new Entry(x, count));
+                        }
+
+                        LineDataSet dataSet = new LineDataSet(entries, prettyLabel(theme));
+                        dataSet.setColor(pinkColors.get(i % pinkColors.size()));
+                        dataSet.setCircleColor(pinkColors.get(i % pinkColors.size()));
+                        dataSet.setLineWidth(2.5f);
+                        dataSet.setCircleRadius(4f);
+                        dataSet.setDrawValues(false);
+                        dataSet.setMode(LineDataSet.Mode.LINEAR);
+
+                        dataSets.add(dataSet);
+                    }
+
+                    LineData lineData = new LineData();
+                    for (LineDataSet set : dataSets) {
+                        lineData.addDataSet(set);
+                    }
+
+                    trendsChart.setData(lineData);
+
+                    trendsChart.getXAxis().setValueFormatter(new com.github.mikephil.charting.formatter.ValueFormatter() {
+                        @Override
+                        public String getFormattedValue(float value) {
+                            int index = (int) value;
+                            if (index >= 0 && index < orderedDays.size()) {
+                                String day = orderedDays.get(index);
+                                if (day.length() >= 10) {
+                                    return day.substring(5); // MM-dd
+                                }
+                            }
+                            return "";
+                        }
+                    });
+
+                    trendsChart.invalidate();
+
+                    String topThemeLabel = topThemes.isEmpty() ? "None" : prettyLabel(topThemes.get(0));
+                    trendsSummaryText.setText("Top theme in this period: " + topThemeLabel + ". Showing your top 3 emotional themes over time.");
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Failed to load trends", e);
+                    trendsSummaryText.setText("Couldn’t load trend data.");
+                    trendsChart.clear();
+                    trendsChart.invalidate();
+                });
+    }
+
+    //-------MENU-------//
+    private void setupBottomNav(int selectedItemId) {
+        BottomNavigationView bottomNav = findViewById(R.id.bottomNav);
+        if (bottomNav == null) return;
+
+        bottomNav.setSelectedItemId(selectedItemId);
+
+        bottomNav.setOnItemSelectedListener(item -> {
+            int id = item.getItemId();
+
+            if (id == R.id.nav_dashboard) {
+                startActivity(new Intent(this, DashboardActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_offload) {
+                startActivity(new Intent(this, OffloadActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_scores) {
+                startActivity(new Intent(this, ToolsActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_calendar) {
+                startActivity(new Intent(this, CalenderActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_trends) {
+                startActivity(new Intent(this, TrendsActivity.class));
+                return true;
+            }
+
+            return false;
+        });
+    }
+
+    private String prettyLabel(String raw) {
+        if (raw == null) return "";
+        String s = raw.replace("_", " ").trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty()) return s;
+        return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
+    }
+
+    // ---------------- USER / DEVICE ID ---------------- //
+    private String getUserOrDeviceId() {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user != null) return user.getUid();
+
+        SharedPreferences prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String id = prefs.getString(PREF_DEVICE_ID, null);
+
+        if (id == null) {
+            id = UUID.randomUUID().toString();
+            prefs.edit().putString(PREF_DEVICE_ID, id).apply();
+        }
+        return id;
+    }
+}
