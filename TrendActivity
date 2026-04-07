@@ -120,3 +120,10 @@ public class TrendsActivity extends AppCompatActivity {
 
         dialog.show();
     }
+
+//------SELECTED DATES-----//
+    private void updateDateLabels() {
+        SimpleDateFormat sdf = new SimpleDateFormat("dd MMM yyyy", Locale.ROOT);
+        fromDateText.setText("From: " + sdf.format(fromCalendar.getTime()));
+        toDateText.setText("To: " + sdf.format(toCalendar.getTime()));
+    }
