@@ -1,82 +1,145 @@
 package com.example.spacewithin;
 
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-
 import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.MediaRecorder;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class OffloadActivity extends AppCompatActivity {
 
     private static final String TAG = "OffloadActivity";
     private static final int REQUEST_AUDIO = 101;
+    private static final String PREFS = "offload_prefs";
+    private static final String PREF_DEVICE_ID = "device_id";
 
     private static final String OPENAI_API_KEY = BuildConfig.OPENAI_API_KEY;
 
     private MediaRecorder recorder;
     private String audioFilePath;
 
-    private Button recordBtn, stopBtn, analyzeBtn, historyBtn;
+    private Button recordBtn, stopBtn, analyseBtn,
+            affirmationsBtn, breathingBtn, gratitudeBtn, exerciseBtn;
+
     private TextView resultText;
 
     private FirebaseFirestore firestore;
+    private FirebaseStorage storage;
     private FirebaseAuth auth;
 
-    private static final String PREFS = "offload_prefs";
-    private static final String PREF_DEVICE_ID = "device_id";
+    // Heart animation
+    private ImageView positiveHeart;
+    private ObjectAnimator pulseX;
+    private ObjectAnimator pulseY;
+
+    // AI results
+    private java.util.List<String> latestThemes = new java.util.ArrayList<>();
+    private java.util.List<String> latestRecommendedTools = new java.util.ArrayList<>();
+    private java.util.List<String> latestTriggers = new java.util.ArrayList<>();
+    private String latestPersonalNote = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_offload);
 
-        // UI
         recordBtn = findViewById(R.id.recordBtn);
         stopBtn = findViewById(R.id.stopBtn);
-        analyzeBtn = findViewById(R.id.analyzeBtn);
-        historyBtn = findViewById(R.id.historyBtn);
+        analyseBtn = findViewById(R.id.analyseBtn);
+
         resultText = findViewById(R.id.resultText);
 
-        stopBtn.setEnabled(false);
-        analyzeBtn.setEnabled(false);
+        affirmationsBtn = findViewById(R.id.affirmationsBtn);
+        breathingBtn = findViewById(R.id.breathingBtn);
+        gratitudeBtn = findViewById(R.id.gratitudeBtn);
+        exerciseBtn = findViewById(R.id.exerciseBtn);
 
-        // FIREBASE
+        positiveHeart = findViewById(R.id.positiveHeart);
+        setupBottomNav(R.id.nav_offload);
+
+        // Hide tool buttons until AI recommends them
+        if (affirmationsBtn != null) affirmationsBtn.setVisibility(View.GONE);
+        if (breathingBtn != null) breathingBtn.setVisibility(View.GONE);
+        if (gratitudeBtn != null) gratitudeBtn.setVisibility(View.GONE);
+        if (exerciseBtn != null) exerciseBtn.setVisibility(View.GONE);
+
+        // Hide heart initially
+        if (positiveHeart != null) positiveHeart.setVisibility(View.GONE);
+
+        if (stopBtn != null) stopBtn.setEnabled(false);
+        if (analyseBtn != null) analyseBtn.setEnabled(false);
+
         firestore = FirebaseFirestore.getInstance();
+        storage = FirebaseStorage.getInstance();
         auth = FirebaseAuth.getInstance();
 
-        Log.d(TAG, "OPENAI KEY PRESENT: " + (OPENAI_API_KEY != null && !OPENAI_API_KEY.isEmpty()));
-
         requestAudioPermission();
-        
-        recordBtn.setOnClickListener(v -> startRecording());
-        stopBtn.setOnClickListener(v -> stopRecording());
-        analyzeBtn.setOnClickListener(v -> sendToAI());
-        historyBtn.setOnClickListener(v -> startActivity(new Intent(this, HistoryActivity.class)));
+
+        if (recordBtn != null) recordBtn.setOnClickListener(v -> startRecording());
+        if (stopBtn != null) stopBtn.setOnClickListener(v -> stopRecording());
+        if (analyseBtn != null) analyseBtn.setOnClickListener(v -> transcribeAndUpload());
+
+        // pass theme
+        if (affirmationsBtn != null)
+            affirmationsBtn.setOnClickListener(v -> {
+                Intent i = new Intent(this, AffirmationsActivity.class);
+
+                String theme = "NEUTRAL";
+                if (latestThemes != null && !latestThemes.isEmpty() && latestThemes.get(0) != null) {
+                    theme = latestThemes.get(0);
+                }
+                i.putExtra("theme", theme);
+                startActivity(i);
+            });
+
+        if (breathingBtn != null)
+            breathingBtn.setOnClickListener(v -> startActivity(new Intent(this, BreathingActivity.class)));
+        if (gratitudeBtn != null)
+            gratitudeBtn.setOnClickListener(v -> startActivity(new Intent(this, GratitudeActivity.class)));
+        if (exerciseBtn != null)
+            exerciseBtn.setOnClickListener(v -> startActivity(new Intent(this, ExerciseActivity.class)));
     }
 
-    //PERMISSION
+    // ---------------- PERMISSIONS ---------------- //
     private void requestAudioPermission() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -88,36 +151,35 @@ public class OffloadActivity extends AppCompatActivity {
         }
     }
 
-    //RECORD AUDIO
+    // ---------------- RECORDING ---------------- //
     private void startRecording() {
         try {
-            // Create a file in app-specific storage
-            File file = new File(getExternalFilesDir(null), "voice_note.m4a"); // use .m4a for AAC
+            File file = new File(getExternalFilesDir(null), "voice_note.m4a");
             audioFilePath = file.getAbsolutePath();
 
             recorder = new MediaRecorder();
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
-            recorder.setAudioSamplingRate(44100);      // 44.1 kHz
-            recorder.setAudioEncodingBitRate(192000);  // 192 kbps
+            recorder.setAudioSamplingRate(44100);
+            recorder.setAudioEncodingBitRate(192000);
             recorder.setOutputFile(audioFilePath);
 
             recorder.prepare();
             recorder.start();
 
-            resultText.setText("Recording...");
-            recordBtn.setEnabled(false);
-            stopBtn.setEnabled(true);
+            if (resultText != null) resultText.setText("Recording...");
+            if (recordBtn != null) recordBtn.setEnabled(false);
+            if (stopBtn != null) stopBtn.setEnabled(true);
 
-            Toast.makeText(this, "Recording started. Speak clearly.", Toast.LENGTH_SHORT).show();
-
+            Toast.makeText(this, "Recording started", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Log.e(TAG, "Recording failed", e);
             Toast.makeText(this, "Recording error", Toast.LENGTH_SHORT).show();
         }
     }
 
+    // ---------------- STOP RECORDING BUTTON ---------------- //
     private void stopRecording() {
         try {
             if (recorder != null) {
@@ -126,44 +188,186 @@ public class OffloadActivity extends AppCompatActivity {
                 recorder = null;
             }
 
-            resultText.setText("Recording saved.");
-            stopBtn.setEnabled(false);
-            analyzeBtn.setEnabled(true);
-            recordBtn.setEnabled(true);
+            if (resultText != null) resultText.setText("Recording saved.");
+            if (stopBtn != null) stopBtn.setEnabled(false);
+            if (analyseBtn != null) analyseBtn.setEnabled(true);
+            if (recordBtn != null) recordBtn.setEnabled(true);
 
-            Toast.makeText(this, "Recording stopped.", Toast.LENGTH_SHORT).show();
-
+            Toast.makeText(this, "Recording stopped", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Log.e(TAG, "Stop failed", e);
-            Toast.makeText(this, "Stop recording failed.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Stop recording failed", Toast.LENGTH_SHORT).show();
         }
     }
 
+    // ---------------- TRANSCRIBE & ANALYSE VOICENOTE ---------------- //
+    private void transcribeAndUpload() {
 
-    //AI 
-    private void sendToAI() {
-        resultText.setText("Transcribing...");
+        stopHeartPulse();
+
+        if (affirmationsBtn != null) affirmationsBtn.setVisibility(View.GONE);
+        if (breathingBtn != null) breathingBtn.setVisibility(View.GONE);
+        if (gratitudeBtn != null) gratitudeBtn.setVisibility(View.GONE);
+        if (exerciseBtn != null) exerciseBtn.setVisibility(View.GONE);
+
+        if (audioFilePath == null) {
+            Toast.makeText(this, "No recording found", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (resultText != null) resultText.setText("Transcribing your voice note...");
+        if (analyseBtn != null) analyseBtn.setEnabled(false);
 
         new Thread(() -> {
             try {
                 String transcript = transcribeAudio(audioFilePath);
+                Log.d(TAG, "Transcript: " + transcript);
 
-                runOnUiThread(() -> resultText.setText(transcript));
-                uploadToFirebase(transcript);
+                runOnUiThread(() -> {
+                    if (resultText != null) resultText.setText("Analysing your feelings...");
+                });
+
+                analyseEmotionsThenUpload(transcript);
 
             } catch (Exception e) {
-                Log.e(TAG, "AI ERROR FULL", e);
+                Log.e(TAG, "Transcription error", e);
                 runOnUiThread(() -> {
-                    resultText.setText("AI Error:\n" + e.getMessage());
-                    Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                    if (resultText != null) resultText.setText("Something went wrong. Try again.");
+                    if (analyseBtn != null) analyseBtn.setEnabled(true);
                 });
             }
         }).start();
     }
 
-    // TRANSCRIBE AUDIO
-    private String transcribeAudio(String path) throws Exception {
+    // ---------------- ANALYSE THEMES + TRIGGERS + TOOLS + SAVE ---------------- //
+    private void analyseEmotionsThenUpload(String transcript) {
 
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+
+            try {
+                URL url = new URL("https://api.openai.com/v1/chat/completions");
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setRequestProperty("Authorization", "Bearer " + OPENAI_API_KEY);
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setDoOutput(true);
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(30000);
+
+                JSONObject system = new JSONObject()
+                        .put("role", "system")
+                        .put("content",
+                                "You are an emotional wellbeing assistant inside a mobile app called SpaceWithin.\n" +
+                                        "Given a user transcript, do 4 things:\n" +
+                                        "1) Identify 1–3 emotional THEMES.\n" +
+                                        "2) Identify 0–3 TRIGGERS (what caused it).\n" +
+                                        "3) Recommend 1–3 TOOLS that match the themes + triggers.\n" +
+                                        "4) Write a short PERSONAL NOTE (1–2 lines) that feels supportive and specific.\n\n" +
+
+                                        "THEMES MUST be ONLY these exact tokens:\n" +
+                                        "STRESS, ANXIETY, LOW_MOOD, OVERWHELM, LONELINESS, POSITIVE, HAPPY, MOTIVATED, NEUTRAL\n\n" +
+
+                                        "Identify 0–3 likely TRIGGERS based on the user's own words.\n" +
+                                        "Triggers should be short natural-language phrases, not codes or enum labels.\n" +
+                                        "Examples: Work pressure, Exam deadlines, Poor sleep, Family tension, Social comparison.\n" +
+                                        "Do not use underscores or all caps.\n\n" +
+
+                                        "TOOLS MUST be ONLY from:\n" +
+                                        "Affirmations, Breathing, Exercise, Sleep, Gratitude\n\n" +
+
+                                        "Output EXACTLY this format:\n\n" +
+                                        "THEMES:\n" +
+                                        "- STRESS\n\n" +
+                                        "TRIGGERS:\n" +
+                                        "- Exam deadlines\n\n" +
+                                        "RECOMMENDED TOOLS:\n" +
+                                        "- Breathing: short reason\n\n" +
+                                        "PERSONAL NOTE:\n" +
+                                        "one or two short supportive lines"
+                        );
+
+                JSONObject user = new JSONObject()
+                        .put("role", "user")
+                        .put("content", transcript);
+
+                JSONArray messages = new JSONArray().put(system).put(user);
+
+                JSONObject body = new JSONObject();
+                body.put("model", "gpt-4o-mini");
+                body.put("messages", messages);
+                body.put("temperature", 0.4);
+
+                OutputStream os = conn.getOutputStream();
+                os.write(body.toString().getBytes("UTF-8"));
+                os.close();
+
+                int code = conn.getResponseCode();
+                InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+
+                BufferedReader br = new BufferedReader(new InputStreamReader(is));
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) response.append(line);
+                br.close();
+
+                if (code < 200 || code >= 300) {
+                    Log.e(TAG, "OpenAI error " + code + ": " + response);
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "Emotion analysis failed", Toast.LENGTH_SHORT).show();
+                        if (analyseBtn != null) analyseBtn.setEnabled(true);
+                    });
+                    return;
+                }
+
+                String aiReply = new JSONObject(response.toString())
+                        .getJSONArray("choices")
+                        .getJSONObject(0)
+                        .getJSONObject("message")
+                        .getString("content");
+
+                Log.d(TAG, "AI RAW RESPONSE:\n" + aiReply);
+
+
+                latestThemes = extractThemes(aiReply);
+                latestTriggers = extractTriggers(aiReply);
+                latestRecommendedTools = extractRecommendedTools(aiReply);
+                latestPersonalNote = extractPersonalNote(aiReply);
+
+                if (latestThemes == null) latestThemes = new java.util.ArrayList<>();
+                if (latestTriggers == null) latestTriggers = new java.util.ArrayList<>();
+                if (latestRecommendedTools == null) latestRecommendedTools = new java.util.ArrayList<>();
+
+                Log.d(TAG, "EXTRACTED THEMES: " + latestThemes);
+                Log.d(TAG, "EXTRACTED TRIGGERS: " + latestTriggers);
+                Log.d(TAG, "EXTRACTED TOOLS: " + latestRecommendedTools);
+                Log.d(TAG, "PERSONAL NOTE: " + latestPersonalNote);
+
+                runOnUiThread(() -> {
+                    showStructuredAiResult(aiReply);
+                    showPositiveHeartIfNeeded();
+                });
+
+                uploadAudioAndSaveNote(transcript);
+
+                runOnUiThread(() -> {
+                    if (analyseBtn != null) analyseBtn.setEnabled(true);
+                });
+
+            } catch (Exception e) {
+                Log.e(TAG, "Emotion analysis failed", e);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "Emotion analysis failed", Toast.LENGTH_LONG).show();
+                    if (analyseBtn != null) analyseBtn.setEnabled(true);
+                });
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
+    // ---------------- OPENAI WHISPER (voice note -> text) ---------------- //
+    private String transcribeAudio(String path) throws Exception {
         File audioFile = new File(path);
         if (!audioFile.exists()) throw new Exception("Audio file not found");
 
@@ -180,7 +384,6 @@ public class OffloadActivity extends AppCompatActivity {
 
         OutputStream os = conn.getOutputStream();
 
-        // File part
         os.write(("--" + boundary + "\r\n").getBytes());
         os.write("Content-Disposition: form-data; name=\"file\"; filename=\"audio.mp4\"\r\n".getBytes());
         os.write("Content-Type: audio/mp4\r\n\r\n".getBytes());
@@ -188,12 +391,11 @@ public class OffloadActivity extends AppCompatActivity {
         FileInputStream fis = new FileInputStream(audioFile);
         byte[] buffer = new byte[4096];
         int read;
-        while ((read = fis.read(buffer)) != -1) {
-            os.write(buffer, 0, read);
-        }
+        while ((read = fis.read(buffer)) != -1) os.write(buffer, 0, read);
         fis.close();
+
         os.write("\r\n".getBytes());
-        
+
         os.write(("--" + boundary + "\r\n").getBytes());
         os.write("Content-Disposition: form-data; name=\"model\"\r\n\r\n".getBytes());
         os.write("whisper-1\r\n".getBytes());
@@ -218,18 +420,413 @@ public class OffloadActivity extends AppCompatActivity {
         return json.getString("text");
     }
 
-    //FIRESTORE
-    private void uploadToFirebase(String transcript) {
+    // ---------------- FIREBASE UPLOAD ---------------- //
+    private void uploadAudioAndSaveNote(String transcript) {
+        File file = new File(audioFilePath);
+        if (!file.exists()) return;
 
-        Map<String, Object> data = new HashMap<>();
-        data.put("transcript", transcript);
-        data.put("timestamp", System.currentTimeMillis());
-        data.put("user_id", getUserOrDeviceId());
+        String userId = getUserOrDeviceId();
+        long timestamp = System.currentTimeMillis();
+        String fileName = "voice_notes/" + userId + "/" + timestamp + ".m4a";
 
-        firestore.collection("voice_notes").add(data);
-        Log.d(TAG, "Saved transcript only to Firestore");
+        StorageReference storageRef = storage.getReference().child(fileName);
+        Uri fileUri = Uri.fromFile(file);
+
+        storageRef.putFile(fileUri)
+                .addOnSuccessListener(taskSnapshot ->
+                        storageRef.getDownloadUrl().addOnSuccessListener(uri -> {
+
+                            Map<String, Object> data = new HashMap<>();
+                            data.put("transcript", transcript);
+                            data.put("audioUrl", uri.toString());
+                            data.put("timestamp", timestamp);
+                            data.put("user_id", userId);
+
+                            data.put("themes", convertThemesToEnumStrings(latestThemes));
+                            data.put("triggers", latestTriggers);
+                            data.put("recommended_tools", latestRecommendedTools);
+                            data.put("personal_note", latestPersonalNote);
+
+                            if (latestRecommendedTools != null && !latestRecommendedTools.isEmpty()) {
+                                data.put("recommended_tool_top", latestRecommendedTools.get(0));
+                            }
+
+                            data.put("created_at", FieldValue.serverTimestamp());
+
+                            firestore.collection("voice_notes")
+                                    .add(data)
+                                    .addOnSuccessListener(doc -> {
+                                        Log.d(TAG, "Voice note saved");
+                                        updateTodayPlanAfterOffload();
+                                    })
+                                    .addOnFailureListener(e -> Log.e(TAG, "Firestore save failed", e));
+                        })
+                )
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Upload failed", e);
+                    runOnUiThread(() ->
+                            Toast.makeText(this, "Upload failed: " + e.getMessage(), Toast.LENGTH_LONG).show()
+                    );
+                });
     }
 
+//-------ENUM THEMES-------//
+    private java.util.List<String> convertThemesToEnumStrings(java.util.List<String> aiThemes) {
+        java.util.List<String> result = new java.util.ArrayList<>();
+        if (aiThemes == null) return result;
+
+        for (String t : aiThemes) {
+            Theme theme = Theme.fromString(t);
+            result.add(theme.name());
+        }
+        return result;
+    }
+
+    // ---------------- AI RESULT (structured) ---------------- //
+    private void showStructuredAiResult(String aiText) {
+
+        String themesBlock = "";
+        String triggersBlock = "";
+        String toolsBlock = "";
+        String personalNote = "";
+
+        try {
+            if (aiText == null || !aiText.contains("THEMES:") || !aiText.contains("RECOMMENDED TOOLS:")) {
+                if (resultText != null) resultText.setText(aiText);
+                return;
+            }
+
+            // THEMES
+            String afterThemes = aiText.split("THEMES:")[1];
+            if (afterThemes.contains("TRIGGERS:")) {
+                themesBlock = afterThemes.split("TRIGGERS:")[0].trim();
+            } else if (afterThemes.contains("RECOMMENDED TOOLS:")) {
+                themesBlock = afterThemes.split("RECOMMENDED TOOLS:")[0].trim();
+            } else {
+                themesBlock = afterThemes.trim();
+            }
+
+            // TRIGGERS
+            if (aiText.contains("TRIGGERS:")) {
+                String afterTriggers = aiText.split("TRIGGERS:")[1];
+                triggersBlock = afterTriggers.contains("RECOMMENDED TOOLS:")
+                        ? afterTriggers.split("RECOMMENDED TOOLS:")[0].trim()
+                        : afterTriggers.trim();
+            }
+
+            // TOOLS
+            String afterTools = aiText.split("RECOMMENDED TOOLS:")[1].trim();
+            if (afterTools.contains("PERSONAL NOTE:")) {
+                toolsBlock = afterTools.split("PERSONAL NOTE:")[0].trim();
+                personalNote = afterTools.split("PERSONAL NOTE:")[1].trim();
+            } else {
+                toolsBlock = afterTools.trim();
+            }
+
+        } catch (Exception e) {
+            if (resultText != null) resultText.setText(aiText);
+            return;
+        }
+
+        String display = "🧠 Emotional themes\n\n" + themesBlock;
+
+        if (triggersBlock != null && !triggersBlock.trim().isEmpty()) {
+            display += "\n\n🎯 Likely triggers\n\n" + triggersBlock;
+        }
+
+        display += "\n\n🌿 What might help\n\n" + toolsBlock;
+
+        if (personalNote != null && !personalNote.trim().isEmpty()) {
+            display += "\n\n💗 Personal note\n\n" + personalNote;
+        }
+
+        display += "\n\nChoose a tool below to continue.";
+
+        if (resultText != null) resultText.setText(display);
+
+        String toolsLower = (toolsBlock == null ? "" : toolsBlock.toLowerCase(Locale.ROOT));
+
+        if (affirmationsBtn != null)
+            affirmationsBtn.setVisibility(toolsLower.contains("affirm") ? View.VISIBLE : View.GONE);
+        if (breathingBtn != null)
+            breathingBtn.setVisibility(toolsLower.contains("breath") ? View.VISIBLE : View.GONE);
+        if (gratitudeBtn != null)
+            gratitudeBtn.setVisibility(toolsLower.contains("grat") ? View.VISIBLE : View.GONE);
+        if (exerciseBtn != null)
+            exerciseBtn.setVisibility(toolsLower.contains("exerc") ? View.VISIBLE : View.GONE);
+    }
+
+    // ---------------- EXTRACT THEMES ---------------- //
+    private java.util.List<String> extractThemes(String aiText) {
+        java.util.List<String> themes = new java.util.ArrayList<>();
+
+        try {
+            if (aiText.contains("THEMES:")) {
+                String afterThemes = aiText.split("THEMES:")[1];
+                String themeBlock = afterThemes.contains("TRIGGERS:")
+                        ? afterThemes.split("TRIGGERS:")[0].trim()
+                        : (afterThemes.contains("RECOMMENDED TOOLS:")
+                        ? afterThemes.split("RECOMMENDED TOOLS:")[0].trim()
+                        : afterThemes.trim());
+
+                String[] lines = themeBlock.split("\n");
+                for (String line : lines) {
+                    String t = line.replace("-", "").trim();
+                    if (t.isEmpty()) continue;
+
+                    t = t.toUpperCase(Locale.ROOT)
+                            .replaceAll("[^A-Z\\s_]", "")
+                            .trim()
+                            .replace(" ", "_");
+
+                    themes.add(t);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "extractThemes failed", e);
+        }
+
+        return themes;
+    }
+
+    // ---------------- EXTRACT TRIGGERS ---------------- //
+    private java.util.List<String> extractTriggers(String aiText) {
+        java.util.List<String> triggers = new java.util.ArrayList<>();
+
+        try {
+            if (!aiText.contains("TRIGGERS:")) return triggers;
+
+            String after = aiText.split("TRIGGERS:")[1];
+            String triggerBlock = after.contains("RECOMMENDED TOOLS:")
+                    ? after.split("RECOMMENDED TOOLS:")[0].trim()
+                    : after.trim();
+
+            String[] lines = triggerBlock.split("\n");
+            for (String line : lines) {
+                String t = line.replace("-", "").trim();
+                if (t.isEmpty()) continue;
+
+                t = t.replaceAll("[^a-zA-Z0-9\\s'/-]", "")
+                        .trim()
+                        .replaceAll("\\s+", " ");
+
+                if (t.isEmpty()) continue;
+
+                t = toTitleCase(t);
+
+                if (!triggers.contains(t)) {
+                    triggers.add(t);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "extractTriggers failed", e);
+        }
+
+        return triggers;
+    }
+    private String toTitleCase(String text) {
+        if (text == null || text.trim().isEmpty()) return "";
+
+        String[] words = text.toLowerCase(Locale.ROOT).split("\\s+");
+        StringBuilder sb = new StringBuilder();
+
+        for (String word : words) {
+            if (word.isEmpty()) continue;
+
+            sb.append(Character.toUpperCase(word.charAt(0)))
+                    .append(word.substring(1))
+                    .append(" ");
+        }
+
+        return sb.toString().trim();
+    }
+    // ---------------- RECOMMENDED TOOLS ---------------- //
+    private java.util.List<String> extractRecommendedTools(String aiText) {
+        java.util.List<String> tools = new java.util.ArrayList<>();
+
+        try {
+            if (!aiText.contains("RECOMMENDED TOOLS:")) return tools;
+
+            String toolsBlock = aiText.split("RECOMMENDED TOOLS:")[1].trim();
+            String[] lines = toolsBlock.split("\n");
+
+            for (String line : lines) {
+                String cleaned = line.trim();
+                if (cleaned.startsWith("-")) cleaned = cleaned.substring(1).trim();
+                if (cleaned.isEmpty()) continue;
+
+                String toolName = cleaned.split(":")[0].trim();
+
+                String normalised = normaliseToolName(toolName);
+                if (normalised != null && !tools.contains(normalised)) {
+                    tools.add(normalised);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "extractRecommendedTools failed", e);
+        }
+
+        return tools;
+    }
+
+    private String normaliseToolName(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+
+        if (s.contains("affirm")) return "Affirmations";
+        if (s.contains("breath")) return "Breathing";
+        if (s.contains("exerc")) return "Exercise";
+        if (s.contains("grat")) return "Gratitude";
+
+        return null;
+    }
+
+//-------INSIGHT-------//
+    private String extractPersonalNote(String aiText) {
+        try {
+            if (aiText == null || !aiText.contains("PERSONAL NOTE:")) return null;
+            String note = aiText.split("PERSONAL NOTE:")[1].trim();
+            if (note.contains("\n\n")) note = note.split("\n\n")[0].trim();
+            return note;
+        } catch (Exception e) {
+            Log.e(TAG, "extractPersonalNote failed", e);
+            return null;
+        }
+    }
+
+    // ---------------- HEART ANIMATION (positive moods) ---------------- //
+    private void showPositiveHeartIfNeeded() {
+        boolean isPositive = false;
+
+        for (String t : latestThemes) {
+            if (t == null) continue;
+            String up = t.toUpperCase(Locale.ROOT);
+            if ("POSITIVE".equals(up) || "HAPPY".equals(up) || "MOTIVATED".equals(up)) {
+                isPositive = true;
+                break;
+            }
+        }
+
+        if (isPositive) startHeartPulse();
+        else stopHeartPulse();
+    }
+
+    // ---------------- START HEART PULSE ---------------- //
+    private void startHeartPulse() {
+        if (positiveHeart == null) return;
+
+        positiveHeart.setVisibility(View.VISIBLE);
+
+        if (pulseX != null && pulseX.isRunning()) return;
+
+        pulseX = ObjectAnimator.ofFloat(positiveHeart, "scaleX", 1f, 1.15f, 1f);
+        pulseX.setDuration(900);
+        pulseX.setRepeatCount(ValueAnimator.INFINITE);
+        pulseX.setRepeatMode(ValueAnimator.RESTART);
+
+        pulseY = ObjectAnimator.ofFloat(positiveHeart, "scaleY", 1f, 1.15f, 1f);
+        pulseY.setDuration(900);
+        pulseY.setRepeatCount(ValueAnimator.INFINITE);
+        pulseY.setRepeatMode(ValueAnimator.RESTART);
+
+        pulseX.start();
+        pulseY.start();
+    }
+
+    // ---------------- STOP HEART PULSE ---------------- //
+    private void stopHeartPulse() {
+        if (positiveHeart == null) return;
+
+        if (pulseX != null) {
+            pulseX.cancel();
+            pulseX = null;
+        }
+        if (pulseY != null) {
+            pulseY.cancel();
+            pulseY = null;
+        }
+
+        positiveHeart.animate().cancel();
+        positiveHeart.setScaleX(1f);
+        positiveHeart.setScaleY(1f);
+        positiveHeart.setVisibility(View.GONE);
+    }
+
+    // ---------------- UPDATE TODAYS PLAN ---------------- //
+    private void updateTodayPlanAfterOffload() {
+        String userId = getUserOrDeviceId();
+
+        String focus = (latestThemes != null && !latestThemes.isEmpty())
+                ? latestThemes.get(0)
+                : "NEUTRAL";
+
+        String tool = null;
+        if (latestRecommendedTools != null && !latestRecommendedTools.isEmpty()) {
+            tool = latestRecommendedTools.get(0);
+        } else {
+            tool = "Breathing"; 
+        }
+
+        String dateKey = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+                .format(new java.util.Date());
+
+        String planDocId = userId + "_" + dateKey;
+
+        Map<String, Object> update = new HashMap<>();
+        update.put("user_id", userId);
+        update.put("date_key", dateKey);
+        update.put("high_themes", java.util.Collections.singletonList(focus));
+        update.put("assigned_tools", java.util.Collections.singletonList(tool));
+        update.put("updated_at", FieldValue.serverTimestamp());
+        update.put("status", "open");
+
+        firestore.collection("daily_plans")
+                .document(planDocId)
+                .set(update, com.google.firebase.firestore.SetOptions.merge())
+                .addOnSuccessListener(v -> Log.d(TAG, "Daily plan updated after offload"))
+                .addOnFailureListener(e -> Log.e(TAG, "Daily plan update failed", e));
+    }
+    //---------- MENU -----------//
+    private void setupBottomNav(int selectedItemId) {
+        BottomNavigationView bottomNav = findViewById(R.id.bottomNav);
+        if (bottomNav == null) return;
+
+        bottomNav.setSelectedItemId(selectedItemId);
+
+        bottomNav.setOnItemSelectedListener(item -> {
+            int id = item.getItemId();
+
+            if (id == selectedItemId) {
+                return true;
+            }
+
+            if (id == R.id.nav_dashboard) {
+                startActivity(new Intent(this, DashboardActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_offload) {
+                startActivity(new Intent(this, OffloadActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_scores) {
+                startActivity(new Intent(this, ToolsActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_calendar) {
+                startActivity(new Intent(this, CalenderActivity.class));
+                return true;
+
+            } else if (id == R.id.nav_trends) {
+                startActivity(new Intent(this, TrendsActivity.class));
+                return true;
+            }
+
+            return false;
+        });
+    }
+
+
+    // ---------------- USER/DEVICE ID ---------------- //
     private String getUserOrDeviceId() {
         FirebaseUser user = auth.getCurrentUser();
         if (user != null) return user.getUid();
