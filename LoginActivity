@@ -1,0 +1,102 @@
+package com.example.spacewithin;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.*;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import com.google.firebase.auth.FirebaseAuth;
+
+import android.view.animation.Animation;
+import android.view.animation.AnimationUtils;
+
+public class LoginActivity extends AppCompatActivity {
+
+    private EditText email, password;
+    private Button loginBtn;
+    private TextView registerText;
+    private FirebaseAuth auth;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_login);
+
+        ImageView heartLogo = findViewById(R.id.heartLogo);
+        Animation pulse = AnimationUtils.loadAnimation(this, R.anim.pulse);
+        heartLogo.startAnimation(pulse);
+
+        auth = FirebaseAuth.getInstance();
+
+        email = findViewById(R.id.email);
+        password = findViewById(R.id.password);
+        loginBtn = findViewById(R.id.loginBtn);
+        registerText = findViewById(R.id.registerText);
+
+        loginBtn.setOnClickListener(v -> loginUser());
+        registerText.setOnClickListener(v ->
+                startActivity(new Intent(LoginActivity.this, RegisterActivity.class))
+        );
+    }
+
+    // ---------------- USER LOGIN ---------------- //
+    private void loginUser() {
+        String userEmail = email.getText().toString().trim();
+        String userPassword = password.getText().toString().trim();
+
+        // ---------------- VALIDATE EMAIL ---------------- //
+        if (!isValidEmail(userEmail)) {
+            showAlert("Invalid Email", "Email must contain '@gmail.com' and have no spaces.");
+            return;
+        }
+
+        // ---------------- VALIDATE PASSWORD ---------------- //
+        if (!isValidPassword(userPassword)) {
+            showAlert("Invalid Password",
+                    "Password must:\n" +
+                            "• Be at least 6 characters long\n" +
+                            "• Contain at least one digit\n" +
+                            "• Have no spaces");
+            return;
+        }
+
+        // ---------------- FIREBASE ---------------- //
+        auth.signInWithEmailAndPassword(userEmail, userPassword)
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful()) {
+                        Toast.makeText(LoginActivity.this, "Login successful", Toast.LENGTH_SHORT).show();
+
+                        Intent intent = new Intent(LoginActivity.this, DashboardActivity.class);
+                        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(intent);
+                        finish();
+                    } else {
+                        showAlert("Login Failed", task.getException().getMessage());
+                    }
+                });
+    }
+
+    // ---------------- EMAIL VALIDATION ---------------- //
+    private boolean isValidEmail(String email) {
+        return email.contains("@gmail.com") && !email.contains(" ") && email.length() > 3;
+    }
+
+    // ---------------- PASSWORD VALIDATION ---------------- //
+    private boolean isValidPassword(String password) {
+        if (password.length() < 6 || password.contains(" ")) return false;
+        for (char c : password.toCharArray()) {
+            if (Character.isDigit(c)) return true;
+        }
+        return false;
+    }
+
+    // ---------------- SHOW ERROR ALERT(if validations arent met) ---------------- //
+    private void showAlert(String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+}
