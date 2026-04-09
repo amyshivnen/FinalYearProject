@@ -1,64 +1,207 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
-    android:padding="40dp"
-    android:paddingTop="120dp"
-    android:gravity="center_horizontal"
-    android:background="#FFFFFF"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-    
-    <Button
-        android:id="@+id/recordBtn"
-        android:text="Start Recording"
-        android:backgroundTint="@color/pink_medium"
-        android:textColor="#FFFFFF"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"/>
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FFFFFF">
 
-    <Button
-        android:id="@+id/stopBtn"
-        android:text="Stop"
-        android:backgroundTint="@color/pink_dark"
-        android:textColor="#FFFFFF"
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="14dp">
+
+                <ImageView
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="12dp"
+                    android:src="@drawable/heart_brain_logo"
+                    android:contentDescription="Logo" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Offload"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        android:textColor="#2E3A3F" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Record → analyse → choose a support tool"
+                        android:textSize="13sp"
+                        android:textColor="#6B747A" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:background="@drawable/card_bg"
+                android:layout_marginBottom="14dp">
+
+                <Button
+                    android:id="@+id/recordBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Start Recording"
+                    android:backgroundTint="@color/pink_medium"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginBottom="10dp" />
+
+                <Button
+                    android:id="@+id/stopBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Stop"
+                    android:backgroundTint="@color/pink_dark"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginBottom="10dp" />
+
+                <Button
+                    android:id="@+id/analyseBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Analyse Feelings"
+                    android:backgroundTint="@color/pink_light"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:background="@drawable/card_bg"
+                android:layout_marginBottom="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Your results"
+                    android:textStyle="bold"
+                    android:textSize="16sp"
+                    android:textColor="#2E3A3F"
+                    android:layout_marginBottom="8dp" />
+
+                <TextView
+                    android:id="@+id/resultText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Record an offload to see themes + recommendations."
+                    android:textSize="14sp"
+                    android:textColor="#2E3A3F"
+                    android:lineSpacingExtra="3dp" />
+
+                <ImageView
+                    android:id="@+id/positiveHeart"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="14dp"
+                    android:src="@drawable/heart_brain_logo"
+                    android:visibility="gone"
+                    android:contentDescription="Positive heart" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Choose a tool"
+                android:textStyle="bold"
+                android:textSize="16sp"
+                android:textColor="#2E3A3F"
+                android:layout_marginBottom="8dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/affirmationsBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Affirmations"
+                    android:backgroundTint="@color/pink_medium"
+                    android:textColor="#FFFFFF"
+                    android:visibility="gone"
+                    android:layout_marginBottom="10dp" />
+
+                <Button
+                    android:id="@+id/breathingBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Breathing"
+                    android:backgroundTint="@color/pink_medium"
+                    android:textColor="#FFFFFF"
+                    android:visibility="gone"
+                    android:layout_marginBottom="10dp" />
+
+                <Button
+                    android:id="@+id/sleepBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Sleep"
+                    android:backgroundTint="@color/pink_medium"
+                    android:textColor="#FFFFFF"
+                    android:visibility="gone"
+                    android:layout_marginBottom="10dp" />
+
+                <Button
+                    android:id="@+id/gratitudeBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Gratitude"
+                    android:backgroundTint="@color/pink_medium"
+                    android:textColor="#FFFFFF"
+                    android:visibility="gone"
+                    android:layout_marginBottom="10dp" />
+
+                <Button
+                    android:id="@+id/exerciseBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:text="Exercise Ideas"
+                    android:backgroundTint="@color/pink_medium"
+                    android:textColor="#FFFFFF"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"/>
-
-    <Button
-        android:id="@+id/analyzeBtn"
-        android:text="Analyze Feelings"
-        android:backgroundTint="@color/pink_medium"
-        android:textColor="#FFFFFF"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"/>
-
-    <Button
-        android:id="@+id/historyBtn"
-        android:text="History"
-        android:backgroundTint="@color/pink_dark"
-        android:textColor="#FFFFFF"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_gravity="center"/>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="24dp"/>
-
-    <TextView
-        android:id="@+id/resultText"
-        android:textColor="@color/black"
-        android:textSize="18sp"
-        android:text="Your emotional analysis will appear here"
-        android:paddingTop="12dp"
-        android:focusable="false"
-        android:focusableInTouchMode="false"
-        android:inputType="textNoSuggestions"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"/>
-
+        android:background="@android:color/white"
+        android:elevation="8dp"
+        app:itemIconTint="@color/pink_medium"
+        app:itemTextColor="@color/pink_medium"
+        app:itemHorizontalTranslationEnabled="false"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu" />
 </LinearLayout>
