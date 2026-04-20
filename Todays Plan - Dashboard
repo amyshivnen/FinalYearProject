@@ -109,12 +109,38 @@
                                 }
 
                                 ArrayList<String> assignedTools = new ArrayList<>();
-                                for (String ht : highThemes) {
-                                    String tool = toolForTheme(ht);
-                                    if (tool != null && !assignedTools.contains(tool)) {
-                                        assignedTools.add(tool);
+
+                                for (QueryDocumentSnapshot doc : todaySnap) {
+                                    Object rawRecommended = doc.get("recommended_tools");
+
+                                    if (rawRecommended instanceof List) {
+                                        List<?> recList = (List<?>) rawRecommended;
+                                        for (Object obj : recList) {
+                                            if (obj == null) continue;
+
+                                            String tool = obj.toString().trim();
+                                            if (tool.isEmpty()) continue;
+
+                                            if (!assignedTools.contains(tool)) {
+                                                assignedTools.add(tool);
+                                            }
+
+                                            if (assignedTools.size() >= 2) break;
+                                        }
                                     }
+
                                     if (assignedTools.size() >= 2) break;
+                                }
+
+                                if (assignedTools.isEmpty()) {
+                                    for (String ht : highThemes) {
+                                        List<String> toolsForTheme = toolsForTheme(ht);
+                                        for (String tool : toolsForTheme) {
+                                            if (!assignedTools.contains(tool)) assignedTools.add(tool);
+                                            if (assignedTools.size() >= 2) break;
+                                        }
+                                        if (assignedTools.size() >= 2) break;
+                                    }
                                 }
 
                                 if (finalTodayTotal == 0 && assignedTools.isEmpty()) {
