@@ -1,5 +1,5 @@
     // ---------- REFLECTION STREAK ---------//
-    private void loadReflectionStreak() {
+   private void loadReflectionStreak() {
         String userId = getUserOrDeviceId();
 
         firestore.collection("voice_notes")
@@ -57,17 +57,22 @@
                     }
 
                     boolean hasTodayReflection = uniqueDays.contains(todayKey);
+                    String streakLabel = streak == 1 ? "day" : "days";
 
-                    if (streak == 0 && hasTodayReflection) {
-                        streakText.setText("🌱 You checked in today — keep it going");
-                    } else if (streak == 0) {
-                        streakText.setText("🎙 You haven’t offloaded today yet");
-                    } else if (hasTodayReflection) {
-                        String label = streak == 1 ? "day" : "days";
-                        streakText.setText("🔥 " + streak + " " + label + " offload streak — keep it going");
+                    if (streak > 0) {
+                        if (hasTodayReflection) {
+                            streakText.setText("🔥 " + streak + " " + streakLabel + " offload streak\n✅ You have offloaded today");
+                        } else {
+                            streakText.setText("🔥 " + streak + " " + streakLabel + " offload streak\n🎙 You haven’t offloaded yet today");
+                        }
                     } else {
-                        streakText.setText("🎙 It’s been a little while — try a quick offload");
+                        if (hasTodayReflection) {
+                            streakText.setText("🔥 1 day offload streak\n✅ You have offloaded today");
+                        } else {
+                            streakText.setText("🔥 0 day offload streak\n🎙 You haven’t offloaded yet today");
+                        }
                     }
+
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Offload streak failed", e);
