@@ -1,6 +1,6 @@
 //TODAY PLAN (High theme -> assigned tool)//
 
-    private void generateOrLoadTodayPlan() {
+    private void LoadTodaysPlan() {
         String userId = getUserOrDeviceId();
         String dateKey = todayKey();
         String planDocId = userId + "_" + dateKey;
